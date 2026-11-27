@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "besitzer": "{{NAME}}",
+  "erstellt": "{{DATUM}}",
+  "personen_ordner": "02_Bereiche/Netzwerk/Personen",
+  "organisationen_ordner": "02_Bereiche/Netzwerk/Organisationen"
+}

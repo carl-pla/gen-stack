@@ -1,0 +1,107 @@
+"""MCP-Server (stdio) als dünne Hülle um dieselben Funktionen wie die CLI. Für Copilot in VS Code.
+
+Welche Tools es gibt, entscheidet die Policy beim Start: Gesperrtes wird gar nicht erst angeboten.
+Start: `brain mcp` (Konfiguration in `.vscode/mcp.json`, erzeugt von `brain policy apply`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from brain import inbox, vault
+from brain import policy as pol
+from brain.vault import BrainError
+
+
+def _graph(policy: pol.Policy):
+    from brain.m365 import auth
+    from brain.m365.graph import Graph
+
+    return Graph(token=lambda: auth.token(policy))
+
+
+def tools(policy: pol.Policy) -> dict[str, Callable]:
+    """Name -> Funktion. Reine Python-Funktionen, damit sie ohne MCP testbar sind."""
+    out: dict[str, Callable] = {}
+
+    def search(query: str, type: str | None = None, folder: str | None = None, limit: int = 10):
+        """Volltextsuche im Vault (Dateinamen und Inhalt): Pfad, Zeile, Ausschnitt."""
+        hits, _ = vault.search(vault.vault_root(), query, type_=type, folder=folder, limit=limit)
+        return hits
+
+    def read(name: str):
+        """Eine Notiz lesen (Dateiname ohne .md oder relativer Pfad)."""
+        return vault.read_note(vault.vault_root(), name)
+
+    def related(name: str):
+        """Beziehungen einer Notiz: up, related, Links und Backlinks."""
+        return vault.related(vault.vault_root(), name)
+
+    def rights():
+        """Was der Agent laut Policy darf."""
+        return pol.rights_markdown(policy)
+
+    out.update(search=search, read=read, related=related, rights=rights)
+
+    if policy.allows("inbox"):
+
+        def inbox_add(text: str, title: str | None = None):
+            """Neue Rohnotiz in 00_Inbox/ anlegen (überschreibt nie etwas)."""
+            root = vault.vault_root()
+            return {"path": vault.rel(root, inbox.add(root, text, title=title))}
+
+        out["inbox_add"] = inbox_add
+
+    days = policy.m365.max_tage
+    if policy.allows("m365_mail"):
+        from brain.m365 import mail, render
+
+        def m365_mail_list(
+            since_days: int = 7, sender: str | None = None, search: str | None = None,
+            limit: int = 20,
+        ):  # fmt: skip
+            """Outlook-Mails auflisten (nur lesen): Datum, Absender, Betreff, Vorschau, id."""
+            msgs = mail.list_messages(_graph(policy), days=min(since_days, days), sender=sender,
+                                      search=search, limit=limit)  # fmt: skip
+            return [render.mail_summary(m) for m in msgs]
+
+        def m365_mail_read(message_id: str):
+            """Eine Mail als Text lesen (nur lesen)."""
+            return render.mail_markdown(mail.get_message(_graph(policy), message_id))
+
+        out.update(m365_mail_list=m365_mail_list, m365_mail_read=m365_mail_read)
+
+    if policy.allows("m365_teams"):
+        from brain.m365 import render, teams
+
+        def m365_teams_chats(limit: int = 20):
+            """Teams-Chats auflisten (id, Titel)."""
+            return [{"id": c["id"], "titel": render.chat_title(c)}
+                    for c in teams.list_chats(_graph(policy), limit)]  # fmt: skip
+
+        def m365_teams_messages(chat_id: str, since_days: int = 7):
+            """Nachrichten eines Chats lesen (chronologisch)."""
+            msgs = teams.chat_messages(_graph(policy), chat_id, days=min(since_days, days))
+            return "\n".join(render.message_line(m) for m in msgs)
+
+        out.update(m365_teams_chats=m365_teams_chats, m365_teams_messages=m365_teams_messages)
+    return out
+
+
+def build_server(policy: pol.Policy | None = None):
+    policy = policy or pol.load()
+    try:
+        from mcp.server.fastmcp import FastMCP
+    except ImportError as e:
+        raise BrainError(
+            "MCP-Paket fehlt. Installieren: uv tool install --force '<gen-stack>[mcp]'", 2
+        ) from e
+    server = FastMCP("brain")
+    for name, func in tools(policy).items():
+        server.tool(name=name)(func)
+    return server
+
+
+def main() -> int:
+    build_server().run()  # stdio
+    return 0

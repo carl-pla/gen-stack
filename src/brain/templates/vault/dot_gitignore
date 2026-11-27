@@ -1,0 +1,27 @@
+# Betriebssystem
+.DS_Store
+._*
+Thumbs.db
+
+# Sensible Daten – NIEMALS committen
+Passwörter/
+**/*passw*
+**/*Passw*
+**/*Pins*
+
+# Obsidian: gerätespezifischer UI-Zustand
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+
+# Claude Code: lokale Einstellungen & Python-Cache
+.claude/settings.local.json
+.claude/*.bak
+.vscode/mcp.json
+.vscode/*.bak
+*.bak
+__pycache__/
+
+# Inbox-Archiv: Rohnotizen (oft mit personenbezogenen Daten), nur lokal
+00_Inbox/archiv/

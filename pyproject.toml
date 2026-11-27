@@ -1,0 +1,35 @@
+[project]
+name = "gen-stack"
+version = "0.4.0"
+description = "2brain-Vault für Agents: brain-CLI mit Guardrails (Policy), Setup, Outlook/Teams über Graph, MCP"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+m365 = ["msal>=1.28", "msal-extensions>=1.2"]
+mcp = ["mcp>=1.2,<2"]
+
+[project.scripts]
+brain = "brain.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "mcp>=1.2,<2"]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/brain/templates"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PTH", "RUF"]
+
+[tool.uv.build-backend]
+module-name = "brain"
