@@ -32,13 +32,15 @@ def _report(plan: project.Plan, *, applied: bool, as_json: bool) -> None:
 
 
 def cmd_project_init(args: argparse.Namespace) -> int:
-    plan = project.scaffold(Path(args.ziel), stack=args.stack, ui=args.ui, apply=True)
+    plan = project.scaffold(Path(args.ziel), stack=args.stack, ui=args.ui, gate=args.gate,
+                            copilot=args.copilot, apply=True)  # fmt: skip
     _report(plan, applied=True, as_json=args.json)
     return 0
 
 
 def cmd_project_adopt(args: argparse.Namespace) -> int:
-    plan = project.scaffold(Path(args.ziel), stack=args.stack, ui=args.ui, apply=args.apply)
+    plan = project.scaffold(Path(args.ziel), stack=args.stack, ui=args.ui, gate=args.gate,
+                            copilot=args.copilot, apply=args.apply)  # fmt: skip
     _report(plan, applied=args.apply, as_json=args.json)
     return 0
 
@@ -80,6 +82,10 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     opts.add_argument("--stack", choices=tuple(project.STACKS), help="sonst automatisch erkannt")
     opts.add_argument("--ui", action=argparse.BooleanOptionalAction, default=None,
                       help="DESIGN.md anlegen (sonst aus package.json erkannt)")  # fmt: skip
+    opts.add_argument("--gate", action="append", metavar="BEFEHL",
+                      help="eigener Gate-Befehl (mehrfach), statt Stack-Standard")  # fmt: skip
+    opts.add_argument("--copilot", action=argparse.BooleanOptionalAction, default=True,
+                      help="Copilot-Agents in .github/agents/ (Standard: ja)")  # fmt: skip
 
     p = sub.add_parser("project", help="Software-Projekt mit der Agent-Baseline")
     psub = p.add_subparsers(dest="project_command", required=True)

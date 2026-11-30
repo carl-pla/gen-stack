@@ -6,4 +6,4 @@ Beweis-Pflicht (ADR 06). Je Task ein Ordner `.agents/evidence/<task>/`:
 - `why.md`: von `/gen-stack:why`. Root Cause mit Datei und Zeile.
 - `verify.md`: von `/gen-stack:verify`. Derselbe Befehl, jetzt grün, plus Gate-Ausgabe.
 
-`scripts/gate.py` blockiert `git merge`, solange ein Ordner `repro.md` ohne `verify.md` enthält.
+`.agents/gate.py` blockiert `git merge`, solange ein Ordner `repro.md` ohne `verify.md` enthält.

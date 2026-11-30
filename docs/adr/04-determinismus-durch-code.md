@@ -15,4 +15,4 @@ LLM-Urteile sind nicht reproduzierbar. Was ein Skript prüfen kann, ist mit Skri
 Wiederholt sich eine Handlung, wird sie zum `brain`-Befehl oder Skript (Leitregel 1).
 
 ## Durchgesetzt durch
-Gate-Skript `scripts/gate.py` im Projekt, Tests.
+Gate-Skript `.agents/gate.py` im Projekt, Tests.

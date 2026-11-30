@@ -14,7 +14,7 @@ from brain import project, roles
 
 def gate(root: Path, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(root / "scripts" / "gate.py"), *args],
+        [sys.executable, str(root / ".agents" / "gate.py"), *args],
         input=stdin, capture_output=True, text=True, encoding="utf-8", cwd=root,
     )  # fmt: skip
 
@@ -30,7 +30,7 @@ def test_init_creates_baseline(tmp_path, run):
     target = tmp_path / "neu"
     code, out, _ = run("project", "init", str(target), "--stack", "python")
     assert code == 0 and "Stack: python" in out
-    for rel in ("AGENTS.md", "CLAUDE.md", "STATE.md", ".gen-stack.json", "scripts/gate.py",
+    for rel in ("AGENTS.md", "CLAUDE.md", "STATE.md", ".gen-stack.json", ".agents/gate.py",
                 ".claude/settings.json", ".githooks/pre-commit", ".agents/.gitignore",
                 "docs/features/README.md", "docs/topologie.md", ".agents/roles/explorer.md",
                 ".claude/agents/reviewer.md", ".github/agents/planner.agent.md"):  # fmt: skip
@@ -155,3 +155,29 @@ def test_gate_blocks_merge_without_verify(tmp_path):
     assert result.returncode == 2 and "bug-42" in result.stderr
     (task / "verify.md").write_text("grün", encoding="utf-8")
     assert gate(tmp_path, "--hook", stdin=merge).returncode == 0
+
+
+def test_custom_gate_and_no_copilot(tmp_path, run):
+    target = tmp_path / "paket"
+    code, _, _ = run(
+        "project",
+        "init",
+        str(target),
+        "--stack",
+        "python",
+        "--no-copilot",
+        "--gate",
+        "python -m compileall -q src",
+        "--gate",
+        "python -c pass",
+    )
+    assert code == 0
+    marker = json.loads((target / ".gen-stack.json").read_text(encoding="utf-8"))
+    assert marker["gate"] == ["python -m compileall -q src", "python -c pass"]
+    assert marker["copilot_agents"] is False
+    assert not (target / ".github").exists()
+    assert (target / ".claude/agents/explorer.md").exists()
+    assert not (
+        target / "scripts"
+    ).exists()  # Gate liegt in .agents/, nicht im Paket-Ordner scripts/
+    assert run("project", "doctor", str(target))[0] == 0

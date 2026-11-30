@@ -15,8 +15,8 @@ Ist die Aufgabe ein Bug, nicht hier weiter, sondern mit `/gen-stack:how` beginne
 2. **Plan** (Subagent `planner`): Ziel, Dateien, Schritte, Gate, Risiken, „Freigabe nötig?“.
    Plan dem User zeigen. Bei „Freigabe nötig: ja“ oder mehr als ca. 8 Schritten: auf OK warten.
 3. **Ändern** (Subagent `implementer`): bekommt den Plan wörtlich. Der Implementer lässt
-   `python scripts/gate.py --all` laufen und korrigiert höchstens dreimal.
-4. **Gate prüfen:** Das Ergebnis von `scripts/gate.py` zählt, nicht die Zusammenfassung des Implementers.
+   `python .agents/gate.py --all` laufen und korrigiert höchstens dreimal.
+4. **Gate prüfen:** Das Ergebnis von `.agents/gate.py` zählt, nicht die Zusammenfassung des Implementers.
    Rot nach 3 Versuchen: stoppen, `STATE.md` aktualisieren, dem User die letzte Gate-Ausgabe zeigen.
 5. **Review** (Subagent `reviewer`): bei „ändern“ zurück zu 3 (zählt als Versuch). Bei „freigeben“ weiter.
 6. **Checkpoint:** `STATE.md` aktualisieren. Neue Erkenntnisse über Features in `docs/features/`.

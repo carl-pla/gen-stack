@@ -1,13 +1,13 @@
 # AGENTS.md: {{PROJEKT}}
 
 Verfassung für alle Agents in diesem Repo (Ebene 1 von 3, ADR 02). Rollen stehen in `.agents/roles/`,
-harte Guardrails in `.claude/settings.json`, `.githooks/` und `scripts/gate.py`.
+harte Guardrails in `.claude/settings.json`, `.githooks/` und `.agents/gate.py`.
 Aufgesetzt mit gen-stack am {{DATUM}}. Stack: {{STACK}}.
 
 ## Leitregeln
 1. **Erst lesen, dann planen, dann ändern.** Fester Loop: Kontext → Plan → Ändern → Gate → höchstens 3
    Korrekturen → Commit oder Eskalation (`/gen-stack:loop`).
-2. **Das Gate entscheidet, nicht das Modell.** `python scripts/gate.py --all` muss grün sein.
+2. **Das Gate entscheidet, nicht das Modell.** `python .agents/gate.py --all` muss grün sein.
 3. **Bugs nur mit Beweis.** `/gen-stack:how` → `/gen-stack:why` → Fix → `/gen-stack:verify`. Ohne
    `.agents/evidence/<task>/verify.md` gilt der Task als BLOCKED.
 4. **Fehler wird Check.** Macht ein Agent einen Fehler zweimal, wird daraus ein Test, eine Lint-Regel oder ein

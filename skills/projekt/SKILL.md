@@ -33,7 +33,7 @@ Grundlage sind die ADRs im Plugin-Root unter `docs/adr/`. Das Plugin-Root liegt 
 4. Nach OK: `brain project adopt "<repo>" --apply`. Danach die echten Gate-Befehle in `.gen-stack.json` eintragen,
    die bestehende `AGENTS.md` behutsam ergänzen und 1–3 Feature Maps für die Hauptfeatures anlegen
    (`docs/features/<feature>.md`).
-5. `python scripts/gate.py --all` einmal laufen lassen. Ist es rot, ist das der Ist-Zustand: dem User zeigen,
+5. `python .agents/gate.py --all` einmal laufen lassen. Ist es rot, ist das der Ist-Zustand: dem User zeigen,
    nicht still reparieren.
 6. Git-Hooks nur nach Rückfrage aktivieren (`git config core.hooksPath .githooks`), weil sie vorhandene Hooks ersetzen.
 7. `brain project doctor`.

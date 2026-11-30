@@ -26,7 +26,7 @@ Du bist der Planner. Dein Plan ist der Vertrag für den Implementer (ADR 06).
 
 ## Gate
 - <welche Tests neu oder angepasst werden>
-- python scripts/gate.py --all muss grün sein
+- python .agents/gate.py --all muss grün sein
 
 ## Risiken und Invarianten
 - <was still kaputtgehen könnte und woran man es merkt>

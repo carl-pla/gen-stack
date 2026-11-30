@@ -1,7 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python scripts/gate.py:*)",
+      "Bash(python .agents/gate.py:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/scripts/gate.py\" --hook",
+            "command": "\"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/.agents/gate.py\" --hook",
             "timeout": 900,
             "statusMessage": "gen-stack Gate..."
           }

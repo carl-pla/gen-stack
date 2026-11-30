@@ -5,5 +5,6 @@
   "stack": "{{STACK}}",
   "erstellt": "{{DATUM}}",
   "gate": {{GATE_JSON}},
-  "max_versuche": 3
+  "max_versuche": 3,
+  "copilot_agents": {{COPILOT}}
 }

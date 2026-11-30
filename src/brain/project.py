@@ -63,7 +63,9 @@ def detect_ui(target: Path) -> bool:
     return any(d in deps for d in UI_HINTS)
 
 
-def _values(target: Path, stack: str, gate: list[str], today: dt.date) -> dict[str, str]:
+def _values(
+    target: Path, stack: str, gate: list[str], today: dt.date, copilot: bool
+) -> dict[str, str]:
     liste = "\n".join(f"- `{c}`" for c in gate) or "- (noch keins, in `.gen-stack.json` eintragen)"
     return {
         "{{PROJEKT}}": target.name,
@@ -71,6 +73,7 @@ def _values(target: Path, stack: str, gate: list[str], today: dt.date) -> dict[s
         "{{STACK}}": stack,
         "{{GATE_JSON}}": json.dumps(gate, ensure_ascii=False),
         "{{GATE_LISTE}}": liste,
+        "{{COPILOT}}": "true" if copilot else "false",
     }
 
 
@@ -87,10 +90,15 @@ def scaffold(
     *,
     stack: str | None = None,
     ui: bool | None = None,
+    gate: list[str] | None = None,
+    copilot: bool = True,
     apply: bool = True,
     today: dt.date | None = None,
 ) -> Plan:
-    """Baseline nach `target` legen (nur fehlende Dateien). `apply=False`: Trockenlauf."""
+    """Baseline nach `target` legen (nur fehlende Dateien). `apply=False`: Trockenlauf.
+
+    `gate`: eigene Gate-Befehle statt der Stack-Standards. `copilot=False`: keine `.github/agents/`.
+    """
     target = target.expanduser().resolve()
     if target.exists() and not target.is_dir():
         raise BrainError(f"{target} ist kein Ordner", 2)
@@ -98,12 +106,12 @@ def scaffold(
     if stack not in STACKS:
         raise BrainError(f"Unbekannter Stack '{stack}'. Möglich: {', '.join(STACKS)}", 2)
     ui = detect_ui(target) if ui is None else ui
-    gate = STACKS[stack]
+    gate = list(gate) if gate else STACKS[stack]
     plan = Plan(target, stack, gate, ui)
     plan.created, plan.skipped = setup.render_template(
         "project",
         target,
-        _values(target, stack, gate, today or dt.date.today()),
+        _values(target, stack, gate, today or dt.date.today(), copilot),
         skip=set() if ui else UI_ONLY,
         extra=_role_files(),
         apply=apply,
@@ -143,7 +151,7 @@ def doctor(target: Path) -> list[tuple[bool, str]]:
     checks.append((is_project, ".gen-stack.json mit kind=project"))
     if not is_project:
         return checks
-    for rel in ("AGENTS.md", "CLAUDE.md", "STATE.md", "scripts/gate.py", ".claude/settings.json"):
+    for rel in ("AGENTS.md", "CLAUDE.md", "STATE.md", ".agents/gate.py", ".claude/settings.json"):
         checks.append(((target / rel).exists(), rel))
     checks.append((bool(config.get("gate")), "Gate-Befehle in .gen-stack.json"))
     try:

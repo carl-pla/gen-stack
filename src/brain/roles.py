@@ -8,6 +8,7 @@ Format einer Rolle: Frontmatter mit name, description, model, tools (kommagetren
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -124,11 +125,22 @@ def render_copilot(role: Role) -> str:
     )
 
 
-def targets(project: Path, roles: list[Role]) -> dict[Path, str]:
+def copilot_enabled(project: Path) -> bool:
+    """Copilot-Agents erzeugen? `.gen-stack.json` -> "copilot_agents", Standard: ja."""
+    try:
+        data = json.loads((project / ".gen-stack.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return bool(data.get("copilot_agents", True))
+
+
+def targets(project: Path, roles: list[Role], *, copilot: bool | None = None) -> dict[Path, str]:
+    copilot = copilot_enabled(project) if copilot is None else copilot
     out: dict[Path, str] = {}
     for role in roles:
         out[project / CLAUDE_DIR / f"{role.name}.md"] = render_claude(role)
-        out[project / COPILOT_DIR / f"{role.name}.agent.md"] = render_copilot(role)
+        if copilot:
+            out[project / COPILOT_DIR / f"{role.name}.agent.md"] = render_copilot(role)
     return out
 
 

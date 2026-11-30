@@ -2,9 +2,9 @@
 
 Die Gate-Befehle stehen in `.gen-stack.json` unter "gate" (Linter, Typen, Tests).
 
-  python scripts/gate.py --all              alle Gate-Befehle ausführen (für Agents und Menschen)
-  python scripts/gate.py --git-pre-commit   als Git-Hook (.githooks/pre-commit)
-  python scripts/gate.py --hook             als Claude-Code-PreToolUse-Hook (JSON auf stdin):
+  python .agents/gate.py --all              alle Gate-Befehle ausführen (für Agents und Menschen)
+  python .agents/gate.py --git-pre-commit   als Git-Hook (.githooks/pre-commit)
+  python .agents/gate.py --hook             als Claude-Code-PreToolUse-Hook (JSON auf stdin):
                                             greift bei `git commit` und `git merge`, sonst sofort ok
 
 Zählt Fehlversuche in `.agents/gate-state.json`. Ab `max_versuche` meldet es Eskalation an den Menschen.

@@ -35,7 +35,7 @@ Ohne Claude Code: `brain project init <ordner> --stack python|node|rust|go|ander
 |---|---|---|
 | Verfassung | `AGENTS.md` (+ `CLAUDE.md` → `@AGENTS.md`) | Leitregeln, Verbote, Definition of Done |
 | Rollen | `.agents/roles/*.md` → `.claude/agents/`, `.github/agents/` | Scope, Tools, Modell je Subagent |
-| Harte Guardrails | `.claude/settings.json`, `.githooks/pre-commit`, `scripts/gate.py` | Gate vor Commit und Merge, Freigabe für Push und Deploy, `.env` gesperrt |
+| Harte Guardrails | `.claude/settings.json`, `.githooks/pre-commit`, `.agents/gate.py` | Gate vor Commit und Merge, Freigabe für Push und Deploy, `.env` gesperrt |
 
 ## Idee
 

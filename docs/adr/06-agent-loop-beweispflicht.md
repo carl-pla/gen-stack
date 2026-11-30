@@ -14,4 +14,4 @@ Bugs: `/how` (reproduzieren, Failure Evidence) → `/why` (Root Cause) → Fix �
 Evidence liegt in `.agents/evidence/<task>/` (`repro.md`, `verify.md`), ab Stufe 1b in SQLite. Merges ohne Verify-Beweis werden blockiert.
 
 ## Durchgesetzt durch
-Skills `loop`, `how`, `why`, `verify`. Hook: `scripts/gate.py` vor `git commit` und `git merge`.
+Skills `loop`, `how`, `why`, `verify`. Hook: `.agents/gate.py` vor `git commit` und `git merge`.

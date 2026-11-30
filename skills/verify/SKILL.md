@@ -10,7 +10,7 @@ Task: $ARGUMENTS
 
 1. `.agents/evidence/<task>/repro.md` lesen und **exakt denselben** Befehl, Test oder Playwright-Schritt erneut
    ausführen. Nichts an der Reproduktion anpassen, damit sie grün wird.
-2. `python scripts/gate.py --all` ausführen.
+2. `python .agents/gate.py --all` ausführen.
 3. Bei UI: denselben Screenshot erneut erzeugen und vorher und nachher vergleichen (PNG mit Read ansehen).
    Nur die betroffene Ansicht, keine Serien.
 4. Beides grün: `.agents/evidence/<task>/verify.md` schreiben:
@@ -20,7 +20,7 @@ Task: $ARGUMENTS
    ## Reproduktion erneut
    <Befehl + gekürzte Ausgabe, jetzt grün>
    ## Gate
-   <Ausgabe von scripts/gate.py>
+   <Ausgabe von .agents/gate.py>
    ## Regressionstest
    <Pfad des Tests, der den Fehler künftig fängt>
    ```
