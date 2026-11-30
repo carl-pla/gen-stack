@@ -141,3 +141,7 @@ Informationsklassifizierung nutzen. Dieses Repo enthält keine persönlichen Dat
 ## Roadmap
 
 [`ROADMAP.md`](ROADMAP.md)
+
+## Lizenz
+
+[Apache-2.0](LICENSE)

@@ -6,6 +6,7 @@
     "name": "Carl Placek"
   },
   "repository": "https://code.siemens.com/carl.placek/gen-stack",
+  "license": "Apache-2.0",
   "keywords": [
     "agents",
     "subagents",
