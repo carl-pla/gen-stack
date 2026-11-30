@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "project",
+  "projekt": "{{PROJEKT}}",
+  "stack": "{{STACK}}",
+  "erstellt": "{{DATUM}}",
+  "gate": {{GATE_JSON}},
+  "max_versuche": 3,
+  "copilot_agents": {{COPILOT}}
+}

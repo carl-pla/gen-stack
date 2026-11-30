@@ -1,17 +1,23 @@
 {
   "name": "gen-stack",
-  "version": "0.4.0",
-  "description": "2brain (Obsidian-Vault, PARA) für Agents: brain-CLI mit einstellbaren Guardrails, Setup/Onboarding, Outlook und Teams über Microsoft Graph (nur lesen), MCP für Copilot in VS Code.",
+  "version": "0.5.0",
+  "description": "Universelles Agent-Setup: Software-Projekte mit Architektur-Baseline aufsetzen (Verfassung, Rollen/Subagents, deterministisches Gate, Beweis-Pflicht, Governance, DESIGN.md) und ein 2brain (Obsidian, PARA) mit brain-CLI, Guardrails, Outlook/Teams und MCP für Copilot.",
   "author": {
     "name": "Carl Placek"
   },
   "repository": "https://code.siemens.com/carl.placek/gen-stack",
+  "license": "Apache-2.0",
   "keywords": [
+    "agents",
+    "subagents",
+    "baseline",
+    "adr",
+    "guardrails",
+    "evals",
     "obsidian",
     "second-brain",
     "para",
     "cli",
-    "guardrails",
     "m365",
     "mcp"
   ]

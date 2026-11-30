@@ -1,0 +1,5 @@
+#!/bin/sh
+# gen-stack: deterministisches Gate vor jedem Commit (ADR 02/06).
+# Aktivieren: git config core.hooksPath .githooks
+PY="$(command -v python || command -v python3)"
+exec "$PY" "$(git rev-parse --show-toplevel)/.agents/gate.py" --git-pre-commit

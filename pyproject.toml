@@ -1,8 +1,10 @@
 [project]
 name = "gen-stack"
-version = "0.4.0"
-description = "2brain-Vault für Agents: brain-CLI mit Guardrails (Policy), Setup, Outlook/Teams über Graph, MCP"
+version = "0.5.0"
+description = "Agent-Baseline für Software-Projekte und 2brain-Vault: brain-CLI mit Guardrails, Rollen, Gate, M365, MCP"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 

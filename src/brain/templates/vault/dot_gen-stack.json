@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "kind": "vault",
   "besitzer": "{{NAME}}",
   "erstellt": "{{DATUM}}",
   "personen_ordner": "02_Bereiche/Netzwerk/Personen",
