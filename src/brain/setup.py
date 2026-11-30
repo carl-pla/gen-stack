@@ -1,7 +1,8 @@
 """Einrichten: Vault aus der Vorlage anlegen, Policy schreiben, Rechte erzeugen.
 
 Neben inbox.py und sort.py das einzige Modul, das schreibt. Regeln:
-- Vault-Vorlage: nur neue Dateien, nie überschreiben.
+- Vorlagen (Vault, Projekt): nur neue Dateien, nie überschreiben.
+- Erzeugte Dateien (Rollen): nur über `write_generated`, nur mit Generiert-Hinweis.
 - Policy: nur mit `force` überschreiben, vorher Backup.
 - Settings: verwaltete Regeln ersetzen, fremde Regeln behalten, vorher Backup.
 - Generierte Abschnitte in AGENTS.md / copilot-instructions.md nur zwischen den Markern ersetzen.
@@ -20,37 +21,56 @@ from brain.vault import BrainError
 
 TEMPLATE_PKG = "brain.templates"
 DOT_PREFIX = "dot_"  # Paketdaten ohne Punktdateien: dot_gitignore -> .gitignore
-TEXT_SUFFIXES = {".md", ".json", ".py", ".toml", ""}
+TEXT_SUFFIXES = {".md", ".json", ".py", ".toml", ".yml", ".yaml", ""}
 MARKER_START = "<!-- gen-stack:rechte:start -->"
 MARKER_END = "<!-- gen-stack:rechte:ende -->"
 RIGHTS_FILES = ("AGENTS.md", ".github/copilot-instructions.md")
 
 
-# --- Vault anlegen --------------------------------------------------------------
-def _template_root() -> Path:
-    return Path(str(resources.files(TEMPLATE_PKG).joinpath("vault")))
+# --- Vorlagen anlegen ------------------------------------------------------------
+def _template_root(kind: str = "vault") -> Path:
+    return Path(str(resources.files(TEMPLATE_PKG).joinpath(kind)))
 
 
-def setup_vault(
-    target: Path, name: str, today: dt.date | None = None
+def _dest_rel(parts: tuple[str, ...]) -> list[str]:
+    return [p.replace(DOT_PREFIX, ".", 1) if p.startswith(DOT_PREFIX) else p for p in parts]
+
+
+def render_template(
+    kind: str,
+    target: Path,
+    values: dict[str, str],
+    *,
+    skip: set[str] | frozenset[str] = frozenset(),
+    extra: dict[str, Path] | None = None,
+    apply: bool = True,
 ) -> tuple[list[str], list[str]]:
-    """Vorlage nach `target` kopieren. -> (angelegt, übersprungen)."""
-    today = today or dt.date.today()
-    values = {"{{NAME}}": name.strip() or "ich", "{{DATUM}}": today.isoformat()}
-    src_root = _template_root()
+    """Vorlage `kind` nach `target` kopieren, nur neue Dateien. -> (angelegt, übersprungen).
+
+    `skip`: Zielpfade, die ausgelassen werden. `extra`: weitere Dateien {Zielpfad: Quelle}.
+    `apply=False`: nur ermitteln, was angelegt würde (Trockenlauf).
+    """
+    src_root = _template_root(kind)
     target = target.expanduser().resolve()
-    target.mkdir(parents=True, exist_ok=True)
+    sources: dict[str, Path] = {}
+    for src in sorted(src_root.rglob("*")):
+        if src.is_dir() or "__pycache__" in src.parts or src.name == "__init__.py":
+            continue
+        sources["/".join(_dest_rel(src.relative_to(src_root).parts))] = src
+    sources.update(extra or {})
+    if apply:
+        target.mkdir(parents=True, exist_ok=True)
     created: list[str] = []
     skipped: list[str] = []
-    for src in sorted(src_root.rglob("*")):
-        if src.is_dir() or "__pycache__" in src.parts:
+    for rel, src in sources.items():
+        if rel in skip:
             continue
-        rel_parts = [p.replace(DOT_PREFIX, ".", 1) if p.startswith(DOT_PREFIX) else p
-                     for p in src.relative_to(src_root).parts]  # fmt: skip
-        dest = target.joinpath(*rel_parts)
-        rel = "/".join(rel_parts)
+        dest = target.joinpath(*rel.split("/"))
         if dest.exists():
             skipped.append(rel)
+            continue
+        created.append(rel)
+        if not apply:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.suffix in TEXT_SUFFIXES:
@@ -61,8 +81,28 @@ def setup_vault(
                 f.write(text)
         else:
             shutil.copyfile(src, dest)
-        created.append(rel)
+        if rel.startswith(".githooks/"):
+            dest.chmod(0o755)
     return created, skipped
+
+
+def setup_vault(
+    target: Path, name: str, today: dt.date | None = None
+) -> tuple[list[str], list[str]]:
+    """Vault-Vorlage nach `target` kopieren. -> (angelegt, übersprungen)."""
+    today = today or dt.date.today()
+    values = {"{{NAME}}": name.strip() or "ich", "{{DATUM}}": today.isoformat()}
+    return render_template("vault", target, values)
+
+
+def write_generated(path: Path, text: str) -> bool:
+    """Erzeugte Datei schreiben (z. B. Rollen). Nur neu oder wenn sich der Inhalt ändert."""
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return True
 
 
 # --- Policy schreiben -----------------------------------------------------------

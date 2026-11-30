@@ -3,12 +3,12 @@
   "owner": {
     "name": "Carl Placek"
   },
-  "description": "Agent-Setup rund um ein persönliches 2brain (Obsidian) mit Guardrails und M365-Anbindung.",
+  "description": "Universelles Agent-Setup für Software-Projekte und ein persönliches 2brain, mit Guardrails.",
   "plugins": [
     {
       "name": "gen-stack",
       "source": "./",
-      "description": "brain-CLI mit Guardrails, Setup, Inbox einsortieren, Outlook/Teams lesen, MCP für Copilot."
+      "description": "Projekt-Baseline (Rollen, Gate, Beweis-Pflicht, ADRs) und 2brain (brain-CLI, Guardrails, Inbox, Outlook/Teams, MCP)."
     }
   ]
 }

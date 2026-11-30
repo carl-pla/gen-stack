@@ -1,0 +1,45 @@
+# gen-stack CI: Tests, Lint, Plugin-Manifest. Evals nur manuell (kosten Tokens).
+# Hinweis: Interne Runner brauchen ggf. Proxy oder Registry-Spiegel für Images, PyPI und npm.
+
+stages: [test, eval]
+
+variables:
+  UV_CACHE_DIR: .uv-cache
+  UV_LINK_MODE: copy
+
+test:
+  stage: test
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+  cache:
+    key:
+      files: [uv.lock]
+    paths: [.uv-cache]
+  script:
+    - uv sync --frozen
+    - uv run ruff check
+    - uv run ruff format --check
+    - uv run pytest -q
+
+plugin-validate:
+  stage: test
+  image: node:22-slim
+  script:
+    - npm install -g @anthropic-ai/claude-code
+    - claude plugin validate .
+
+evals:
+  stage: eval
+  image: node:22-slim
+  rules:
+    - when: manual
+  allow_failure: true
+  variables:
+    # ANTHROPIC_API_KEY als geschützte, maskierte CI-Variable hinterlegen
+    EVAL_RUNS: "1"
+  script:
+    - npm install -g @anthropic-ai/claude-code
+    - claude plugin eval . --trust-plugin --runs "$EVAL_RUNS" --no-publish --max-cost-usd 5 --json eval-result.json
+  artifacts:
+    when: always
+    paths: [eval-result.json, evals/results/]
+    expire_in: 30 days
