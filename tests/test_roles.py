@@ -56,9 +56,8 @@ def test_filename_must_match_name():
 
 
 def test_builtin_roles_are_valid():
-    names = {r.name for r in roles.builtin()}
-    assert {"explorer", "planner", "implementer", "reviewer"} <= names
-    assert {r.name for r in roles.builtin("plugin")} == {"distiller", "recherche", "vault-pfleger"}
+    assert {r.name for r in roles.builtin("plugin")} == {"recherche", "vault-pfleger"}
+    assert roles.builtin("projekt") == []  # Projekt-Rollen liegen im software-plugin
 
 
 def test_apply_writes_and_respects_hand_made_files(tmp_path):

@@ -1,6 +1,7 @@
 ---
 name: reflect
 description: Wertet die aktuelle Sitzung aus. Neue Fakten und Learnings landen im Rahmen der Guardrails im 2brain (meist als Inbox-Notiz), dazu Vorschläge, welche Regel besser ein Skript, Test oder eine Policy-Einstellung wäre. Verwenden bei /gen-stack:reflect, am Ende einer Sitzung oder nachdem der User Claude korrigiert hat.
+disable-model-invocation: true
 argument-hint: "[optional: Fokus]"
 ---
 

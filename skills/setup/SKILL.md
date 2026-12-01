@@ -1,6 +1,7 @@
 ---
 name: setup
 description: Richtet gen-stack ein oder ändert die Guardrails. Installiert die brain-CLI, legt einen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, worauf der Agent zugreifen und was er schreiben darf, bindet optional Outlook/Teams an und erzeugt die Rechte für Claude Code und Copilot. Verwenden bei /gen-stack:setup, "gen-stack einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
+disable-model-invocation: true
 argument-hint: "[rechte | m365]"
 ---
 

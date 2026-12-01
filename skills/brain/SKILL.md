@@ -1,6 +1,7 @@
 ---
 name: brain
 description: Liest den 2brain-Vault des Users (Obsidian) über die brain-CLI und legt Rohnotizen in die Inbox. Verwenden bei /brain, wenn der User nach seinen Notizen, Projekten, Kontakten, Terminen oder seinem Wissen fragt ("was steht im 2brain zu X", "such in meinen Notizen") oder etwas in die Inbox legen will ("leg das in die Inbox", "notier dir das").
+disable-model-invocation: true
 ---
 
 # brain

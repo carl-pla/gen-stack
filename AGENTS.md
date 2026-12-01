@@ -1,9 +1,9 @@
 # AGENTS.md – gen-stack (Entwicklung)
 
-Universelles Agent-Setup: Projekt-Baseline für Software-Repos und ein persönliches 2brain (Obsidian-Vault) mit
-`brain`-CLI, Guardrails, Outlook/Teams, MCP-Hülle und Claude-Code-Plugin. Diese Datei gilt für die Arbeit
-**an diesem Repo**. Die Regeln für einen Vault stehen in `src/brain/templates/vault/AGENTS.md`, die für Projekte in
-`src/brain/templates/project/AGENTS.md`. Die verbindliche Architektur steht in `docs/adr/`.
+Agent-Setup rund um ein persönliches 2brain (Obsidian-Vault): `brain`-CLI mit Guardrails (Policy), Setup,
+Outlook/Teams über Graph, MCP-Hülle, Claude-Code-Plugin. Diese Datei gilt für die Arbeit **an diesem Repo**.
+Die Regeln für einen Vault stehen in `src/brain/templates/vault/AGENTS.md`. Software-Projekte: eigenes
+Plugin `software-plugin`, nicht hier.
 
 Antworten und Commit-Messages auf Deutsch, kurz.
 
@@ -38,11 +38,10 @@ Version in `pyproject.toml` und `.claude-plugin/plugin.json` gemeinsam erhöhen.
 | `inbox.py` | neue Inbox-Dateien (exklusiv, nie überschreiben) | ja |
 | `sort.py` | `move`/`set`, nur mit `apply` | ja |
 | `policy.py` | Policy laden/prüfen, Rechte für Claude/VS Code/Text erzeugen | nie |
-| `setup.py` | Vorlagen (Vault, Projekt), erzeugte Dateien, `policy.toml`, Settings, Rechte | ja (außerhalb Notizen) |
-| `project.py` | Projekt-Baseline: Stack erkennen, Vorlage planen, `doctor` | nur über `setup` |
-| `roles.py` | Rollen parsen, für Claude Code/Copilot rendern | nur über `setup.write_generated` |
-| `roles/*.md` | Rollen-Quellen (`kontext: projekt` → Vorlage, `plugin` → `agents/` per `scripts/sync_agents.py`) | – |
-| `cli.py`, `cli_extra.py`, `cli_project.py` | Argumente → Funktionen | nie |
+| `setup.py` | Vault-Vorlage, erzeugte Dateien, `policy.toml`, Settings, Rechte | ja (außerhalb Notizen) |
+| `roles.py` | Rollen parsen und rendern (für `agents/`) | nur über `setup.write_generated` |
+| `roles/*.md` | Quellen der Plugin-Agents → `agents/` per `scripts/sync_agents.py` | – |
+| `cli.py`, `cli_extra.py` | Argumente → Funktionen | nie |
 | `m365/` | Graph-Client (urllib), Auth (MSAL), Mail, Teams, Render, Pull | nur über `inbox.add`; `auth.py` nur Token-Cache-Ordner |
 | `mcp_server.py` | Tools je nach Policy | nur über `inbox.add` |
 
@@ -56,6 +55,8 @@ Version in `pyproject.toml` und `.claude-plugin/plugin.json` gemeinsam erhöhen.
   M365 nur gegen den Fake-Graph in `tests/test_m365.py`, nie gegen das Netz.
 - Keine persönlichen Daten, Namen, Tenant- oder Client-IDs ins Repo.
 - Dateien in Cloud-Ordnern können Platzhalter sein. Lesefehler melden, nicht abstürzen.
+
+Alle Skills tragen `disable-model-invocation: true` (Test: `tests/test_skills.py`).
 
 ## Pflege
 
