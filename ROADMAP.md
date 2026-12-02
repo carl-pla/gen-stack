@@ -19,11 +19,10 @@
 
 ## Als Nächstes
 
-- [ ] App-Registrierung beantragen, echten Login und Abruf testen
+- [ ] M365 mit einer echten App-Registrierung end-to-end testen
 - [ ] Kalender (`Calendars.Read`): Termine als Gesprächsnotiz-Gerüst mit Teilnehmenden
 - [ ] OneDrive/SharePoint (`Files.Read`): Dokumente suchen, Link + Zusammenfassung in die Inbox
 - [ ] `brain doctor`: Installation, Policy, Rechte, Login und Vault-Checks in einem Befehl prüfen
-- [ ] Push-Mirror nach GitHub einrichten (`docs/spiegelung.md`)
 
 ## Später
 

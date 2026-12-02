@@ -104,10 +104,9 @@ uv run pytest -q              # Tests (Fixture-Vault, Fake-Graph, kein Netz)
 uv run ruff check && uv run ruff format --check
 claude plugin validate .
 uv run python scripts/sync_agents.py   # nach Änderungen an src/brain/roles/ (Plugin-Agents)
-claude plugin eval . --runs 1 --no-publish   # Evals, kostet Tokens
 ```
 
-CI: `.gitlab-ci.yml`. Spiegelung nach GitHub: [`docs/spiegelung.md`](docs/spiegelung.md).
+CI: `.gitlab-ci.yml` (Pakete über den internen Artifactory-Spiegel).
 
 Fertig heißt: Tests und ruff grün, neuer Befehl ⇒ neuer Test. Version in `pyproject.toml` und
 `.claude-plugin/plugin.json` gemeinsam erhöhen.

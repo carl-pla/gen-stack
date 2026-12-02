@@ -41,3 +41,14 @@ def test_fastmcp_lists_tools():
     server = mcp_server.build_server(pol.from_dict({"schreiben": {"modus": "aus"}}))
     names = {t.name for t in asyncio.run(server.list_tools())}
     assert names == {"search", "read", "related", "rights"}
+
+
+def test_m365_tools_check_policy_at_call_time(set_policy):
+    t = mcp_server.tools(pol.from_dict({"m365": {"aktiv": True}}))
+    set_policy("[m365]
+aktiv = false
+")  # Recht nach dem Start entzogen
+    for name, args in (("m365_mail_list", ()), ("m365_mail_read", ("x",)),
+                       ("m365_teams_chats", ()), ("m365_teams_messages", ("x",))):  # fmt: skip
+        with pytest.raises(Exception, match="Gesperrt"):
+            t[name](*args)

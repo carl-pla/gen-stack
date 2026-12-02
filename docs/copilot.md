@@ -28,4 +28,4 @@ gen-stack funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Co
 ## Rechte
 
 Der MCP-Server liest die Policy beim Start und bietet gesperrte Tools gar nicht an. Jeder Aufruf prüft die Policy
-erneut. Nach einer Änderung an `policy.toml` den Server in VS Code neu starten.
+erneut: Entzogene Rechte wirken sofort. Neu erteilte Rechte (neue Tools) erst nach einem Neustart des Servers in VS Code.
