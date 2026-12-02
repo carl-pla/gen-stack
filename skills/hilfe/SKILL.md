@@ -1,6 +1,7 @@
 ---
 name: hilfe
 description: Kurze Übersicht aller gen-stack-Befehle (Skills, Agents und brain-CLI). Verwenden bei /gen-stack:hilfe, "help", "welche befehle gibt es", "was kannst du".
+disable-model-invocation: true
 ---
 
 # Hilfe
@@ -19,16 +20,8 @@ Genau diese Übersicht ausgeben, darunter die Ausgabe von `brain policy show` (f
   /gen-stack:reflect               Sitzung auswerten, Learnings festhalten
   /gen-stack:hilfe                 Diese Übersicht
 
-  Software-Projekte
-  /gen-stack:projekt [init|adopt|doctor]  Agent-Baseline aufsetzen oder übernehmen
-  /gen-stack:loop <aufgabe>        Fester Loop: Kontext → Plan → Ändern → Gate → Review
-  /gen-stack:how · why · verify    Bugs nur mit Beweis: reproduzieren, Ursache, belegen
-  /gen-stack:design                DESIGN.md vor dem ersten UI-Code
-  /gen-stack:invarianten-review    Systemüberblick, was kann still kaputtgehen
-  /gen-stack:architektur <frage>   Antwort aus den Architekturentscheidungen (ADRs)
-
-  Agents: explorer · planner · implementer · reviewer (im Projekt, aus .agents/roles/)
-          distiller · recherche · vault-pfleger (im Plugin)
+  Agents: recherche · vault-pfleger
+  Software-Projekte: eigenes Plugin software-plugin (/software-plugin:hilfe)
 
   brain-CLI
   brain search|read|related         lesen
@@ -38,6 +31,4 @@ Genau diese Übersicht ausgeben, darunter die Ausgabe von `brain policy show` (f
   brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
   brain setup vault <ordner>        neuen Vault anlegen
   brain mcp                         MCP-Server für Copilot/VS Code
-  brain project init|adopt|doctor   Projekt-Baseline (adopt ohne --apply = Trockenlauf)
-  brain roles apply|list            Rollen → .claude/agents/ und .github/agents/
 ```

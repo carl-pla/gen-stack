@@ -1,41 +1,23 @@
 # gen-stack
 
-Universelles Agent-Setup, damit kein Projekt mehr bei null anfängt:
+Ein persönliches **2brain** (Obsidian-Vault nach PARA) für Agents, mit **einstellbaren Guardrails**.
+Claude Code und GitHub Copilot können Notizen lesen, neue Notizen in die Inbox legen und Outlook- sowie Teams-Inhalte
+abrufen. Was sie dürfen, legt jede Person im Setup selbst fest. Das Repo ist eine **Vorlage ohne private Daten**:
+Jede Person legt damit ihren eigenen Vault an.
 
-1. **Software-Projekte:** `/gen-stack:projekt` legt eine Architektur-Baseline an, für neue Repos ebenso wie für
-   bestehende. Dazu gehören die Verfassung (`AGENTS.md`), Rollen und Subagents (`.agents/roles/`), ein
-   deterministisches Gate mit höchstens 3 Korrekturen, die Beweis-Pflicht für Bugs, Freigaben für irreversible
-   Aktionen, `STATE.md`, Feature Maps und optional `DESIGN.md`. Grundlage sind die
-   Architekturentscheidungen in [`docs/adr/`](docs/adr/README.md).
-2. **2brain:** ein persönlicher Obsidian-Vault nach PARA mit **einstellbaren Guardrails**. Claude Code und
-   GitHub Copilot können Notizen lesen, in die Inbox schreiben und Outlook sowie Teams abrufen.
+> **Software-Projekte:** Das technische Grundgerüst (Verfassung, Rollen, Gate, Beweis-Pflicht, ADRs) ist ein
+> eigenes Plugin: `software-plugin` (CLI `agentctl`). Beide Plugins lassen sich nebeneinander installieren und
+> überschneiden sich nicht.
+
+**Kontext nur bei Bedarf:** Alle Skills sind nur per Slash-Befehl aufrufbar (`disable-model-invocation: true`).
+Sie belasten den Kontext also erst, wenn du sie nutzt (CLI vor MCP).
 
 Das Repo enthält:
 
 - **Python-CLI `brain`** (`src/brain/`): Suchen, Lesen, Inbox, Einsortieren, Setup, Policy, Outlook/Teams, MCP-Server.
 - **Claude-Code-Plugin `gen-stack`** (`skills/`, `agents/`, `hooks/`, `.claude-plugin/`) und sein eigener Marketplace.
-- **Projekt-Vorlage** (`src/brain/templates/project/`) und **Rollen-Quellen** (`src/brain/roles/`).
 - **Vault-Vorlage** (`src/brain/templates/vault/`): PARA-Ordner, Vorlagen, MOCs, Dashboard, `AGENTS.md`,
   Copilot-Dateien und `vault_checks.py`.
-- **Wissensbasis**: [`docs/adr/`](docs/adr/README.md) ist verbindlich, [`docs/wissen/`](docs/wissen/) ist Rohquelle.
-  Dazu Evals in [`evals/`](evals/README.md).
-
-## Software-Projekt aufsetzen
-
-```text
-/gen-stack:projekt           # init im leeren Ordner, sonst adopt (erst Analyse und Trockenlauf, dann nach OK)
-/gen-stack:loop <aufgabe>    # Kontext → Plan → Ändern → Gate → Review → Commit
-/gen-stack:how <bug>         # dann /gen-stack:why, Fix, /gen-stack:verify
-```
-
-Ohne Claude Code: `brain project init <ordner> --stack python|node|rust|go|andere [--ui]`,
-`brain project adopt <repo> [--apply]`, `brain project doctor`, `brain roles apply`.
-
-| Ebene (ADR 02) | Datei | Wirkung |
-|---|---|---|
-| Verfassung | `AGENTS.md` (+ `CLAUDE.md` → `@AGENTS.md`) | Leitregeln, Verbote, Definition of Done |
-| Rollen | `.agents/roles/*.md` → `.claude/agents/`, `.github/agents/` | Scope, Tools, Modell je Subagent |
-| Harte Guardrails | `.claude/settings.json`, `.githooks/pre-commit`, `.agents/gate.py` | Gate vor Commit und Merge, Freigabe für Push und Deploy, `.env` gesperrt |
 
 ## Idee
 
@@ -105,8 +87,6 @@ Jeder Befehl versteht `--json`. Exit-Codes: `0` ok, `1` nichts gefunden oder meh
 | `brain policy show\|init\|apply` | Guardrails anzeigen, anlegen/ändern, anwenden | Policy, Settings |
 | `brain setup vault <ordner> [--name N]` | Vault aus der Vorlage (überschreibt nie) | neue Dateien |
 | `brain mcp` | MCP-Server (stdio) für Copilot | wie die Policy |
-| `brain project init\|adopt\|doctor` | Projekt-Baseline anlegen, übernehmen (Trockenlauf ohne `--apply`), prüfen | nur neue Dateien |
-| `brain roles apply\|list` | Rollen für Claude Code und Copilot erzeugen | nur erzeugte Dateien |
 
 Der Vault-Pfad kommt aus `BRAIN_PATH`, sonst aus `vault` in der Policy.
 
@@ -124,10 +104,9 @@ uv run pytest -q              # Tests (Fixture-Vault, Fake-Graph, kein Netz)
 uv run ruff check && uv run ruff format --check
 claude plugin validate .
 uv run python scripts/sync_agents.py   # nach Änderungen an src/brain/roles/ (Plugin-Agents)
-claude plugin eval . --runs 1 --no-publish   # Evals, kostet Tokens
 ```
 
-CI: `.gitlab-ci.yml`. Spiegelung nach GitHub: [`docs/spiegelung.md`](docs/spiegelung.md).
+CI: `.gitlab-ci.yml` (Pakete über den internen Artifactory-Spiegel).
 
 Fertig heißt: Tests und ruff grün, neuer Befehl ⇒ neuer Test. Version in `pyproject.toml` und
 `.claude-plugin/plugin.json` gemeinsam erhöhen.

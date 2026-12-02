@@ -1,6 +1,6 @@
 ---
 name: recherche
-description: Web-Recherche mit Belegen (z. B. Hochschulen, Institutionen, Behörden, Fristen, Bibliotheken, Quellen). Prüft zuerst, was das 2brain schon weiß, und liefert belegte Ergebnisse mit URLs zurück. Schreibt nichts. Verwenden bei "recherchiere", "finde heraus", "suche im Web nach".
+description: Web-Recherche mit Belegen (z. B. Produkte, Normen, Institutionen, Fristen, Fachquellen). Prüft zuerst, was das 2brain schon weiß, und liefert belegte Ergebnisse mit URLs zurück. Schreibt nichts. Verwenden bei "recherchiere", "finde heraus", "suche im Web nach".
 model: haiku
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 skills: brain

@@ -1,4 +1,4 @@
-"""brain: CLI für den 2brain-Vault und für Software-Projekte (project, roles).
+"""brain: CLI für den 2brain-Vault.
 
 Vault-Pfad aus $BRAIN_PATH oder der Policy.
 
@@ -13,7 +13,7 @@ import argparse
 import json
 import sys
 
-from brain import cli_extra, cli_project, inbox, sort, vault
+from brain import cli_extra, inbox, sort, vault
 from brain.vault import BrainError
 
 
@@ -157,7 +157,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_related)
 
     cli_extra.add_parsers(sub, common)
-    cli_project.add_parsers(sub, common)
     parser.add_argument("--version", action="version", version=f"brain {cli_extra.version()}")
     return parser
 

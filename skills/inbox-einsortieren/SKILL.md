@@ -1,6 +1,7 @@
 ---
 name: inbox-einsortieren
 description: Sortiert Rohnotizen aus 00_Inbox/ des 2brain-Vaults ein, im Rahmen der Guardrails (Policy). Schlägt Zielordner und Frontmatter vor, zeigt Trockenläufe und führt erst nach OK aus. Verwenden bei /gen-stack:inbox-einsortieren, "inbox einsortieren", "einsortieren", "inbox verarbeiten".
+disable-model-invocation: true
 ---
 
 # Inbox einsortieren

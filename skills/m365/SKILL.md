@@ -1,6 +1,7 @@
 ---
 name: m365
 description: Liest Outlook-Mails und Teams-Chats/Kanäle über die brain-CLI (Microsoft Graph, nur lesen) und legt Ausgewähltes als Rohnotiz in die 2brain-Inbox. Verwenden bei /gen-stack:m365, "was hat X mir geschrieben", "hol die Mails von Y", "fass den Teams-Chat zusammen", "Mails in die Inbox".
+disable-model-invocation: true
 argument-hint: "[Frage oder Filter, z. B. 'Mails von Anna diese Woche']"
 ---
 

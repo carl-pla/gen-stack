@@ -1,6 +1,8 @@
 """MCP-Server (stdio) als dünne Hülle um dieselben Funktionen wie die CLI. Für Copilot in VS Code.
 
 Welche Tools es gibt, entscheidet die Policy beim Start: Gesperrtes wird gar nicht erst angeboten.
+Jeder Aufruf eines freigegebenen Tools prüft die aktuelle Policy erneut:
+Entzogene Rechte wirken sofort, neue Rechte erst nach Neustart des Servers.
 Start: `brain mcp` (Konfiguration in `.vscode/mcp.json`, erzeugt von `brain policy apply`).
 """
 
@@ -18,6 +20,11 @@ def _graph(policy: pol.Policy):
     from brain.m365.graph import Graph
 
     return Graph(token=lambda: auth.token(policy))
+
+
+def _require_now(action: str) -> None:
+    """Policy zum Zeitpunkt des Aufrufs prüfen, nicht nur beim Start."""
+    pol.load().require(action)
 
 
 def tools(policy: pol.Policy) -> dict[str, Callable]:
@@ -61,12 +68,14 @@ def tools(policy: pol.Policy) -> dict[str, Callable]:
             limit: int = 20,
         ):  # fmt: skip
             """Outlook-Mails auflisten (nur lesen): Datum, Absender, Betreff, Vorschau, id."""
+            _require_now("m365_mail")
             msgs = mail.list_messages(_graph(policy), days=min(since_days, days), sender=sender,
                                       search=search, limit=limit)  # fmt: skip
             return [render.mail_summary(m) for m in msgs]
 
         def m365_mail_read(message_id: str):
             """Eine Mail als Text lesen (nur lesen)."""
+            _require_now("m365_mail")
             return render.mail_markdown(mail.get_message(_graph(policy), message_id))
 
         out.update(m365_mail_list=m365_mail_list, m365_mail_read=m365_mail_read)
@@ -76,11 +85,13 @@ def tools(policy: pol.Policy) -> dict[str, Callable]:
 
         def m365_teams_chats(limit: int = 20):
             """Teams-Chats auflisten (id, Titel)."""
+            _require_now("m365_teams")
             return [{"id": c["id"], "titel": render.chat_title(c)}
                     for c in teams.list_chats(_graph(policy), limit)]  # fmt: skip
 
         def m365_teams_messages(chat_id: str, since_days: int = 7):
             """Nachrichten eines Chats lesen (chronologisch)."""
+            _require_now("m365_teams")
             msgs = teams.chat_messages(_graph(policy), chat_id, days=min(since_days, days))
             return "\n".join(render.message_line(m) for m in msgs)
 

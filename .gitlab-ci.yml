@@ -1,8 +1,8 @@
-# gen-stack CI: Tests, Lint, Plugin-Manifest. Evals nur manuell (kosten Tokens).
+# gen-stack CI: Tests, Lint, Plugin-Manifest.
 # Die Shared Runner von code.siemens erreichen PyPI und npm nicht direkt: Pakete kommen über den internen
 # Artifactory-Spiegel (anonym lesbar). Über CI/CD-Variablen überschreibbar.
 
-stages: [test, eval]
+stages: [test]
 
 variables:
   UV_CACHE_DIR: .uv-cache
@@ -34,20 +34,3 @@ plugin-validate:
   script:
     - npm install -g @anthropic-ai/claude-code
     - claude plugin validate .
-
-evals:
-  stage: eval
-  image: node:22-slim
-  rules:
-    - when: manual
-  allow_failure: true
-  variables:
-    # ANTHROPIC_API_KEY als geschützte, maskierte CI-Variable hinterlegen
-    EVAL_RUNS: "1"
-  script:
-    - npm install -g @anthropic-ai/claude-code
-    - claude plugin eval . --trust-plugin --runs "$EVAL_RUNS" --no-publish --max-cost-usd 5 --json eval-result.json
-  artifacts:
-    when: always
-    paths: [eval-result.json, evals/results/]
-    expire_in: 30 days

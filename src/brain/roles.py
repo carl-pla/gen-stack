@@ -80,7 +80,7 @@ def builtin(kontext: str | None = None) -> list[Role]:
 
 def load_dir(directory: Path) -> list[Role]:
     if not directory.is_dir():
-        raise BrainError(f"{directory} fehlt. Erst: brain project init|adopt", 1)
+        raise BrainError(f"{directory} fehlt", 1)
     return [
         parse(p.read_text(encoding="utf-8"), f"{ROLES_DIR.as_posix()}/{p.name}")
         for p in sorted(directory.glob("*.md"))
