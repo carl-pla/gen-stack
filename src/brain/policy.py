@@ -210,7 +210,11 @@ def with_changes(policy: Policy, **changes: object) -> Policy:
 # --- Generatoren: Claude Code, VS Code/Copilot, Text --------------------------
 def perm_path(path: str | Path) -> str:
     """Absoluten Pfad als Claude-Code-Regelpfad: '//c/Users/x' (Windows) bzw. '//home/x'."""
-    posix = Path(path).expanduser().resolve().as_posix() if path else ""
+    raw = str(path).replace("\\", "/") if path else ""
+    if len(raw) >= 3 and raw[0].isalpha() and raw[1:3] == ":/":
+        posix = raw  # Windows-Pfad: auch auf Linux/macOS nicht relativ zum cwd auflösen
+    else:
+        posix = Path(path).expanduser().resolve().as_posix() if path else ""
     if len(posix) >= 2 and posix[1] == ":":
         posix = f"/{posix[0].lower()}{posix[2:]}"
     return "/" + posix

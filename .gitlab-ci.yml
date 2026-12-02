@@ -1,11 +1,14 @@
 # gen-stack CI: Tests, Lint, Plugin-Manifest. Evals nur manuell (kosten Tokens).
-# Hinweis: Interne Runner brauchen ggf. Proxy oder Registry-Spiegel für Images, PyPI und npm.
+# Die Shared Runner von code.siemens erreichen PyPI und npm nicht direkt: Pakete kommen über den internen
+# Artifactory-Spiegel (anonym lesbar). Über CI/CD-Variablen überschreibbar.
 
 stages: [test, eval]
 
 variables:
   UV_CACHE_DIR: .uv-cache
   UV_LINK_MODE: copy
+  PYPI_MIRROR: https://captain.rtf.siemens.net/artifactory/api/pypi/pypi-remote
+  NPM_CONFIG_REGISTRY: https://captain.rtf.siemens.net/artifactory/api/npm/npm-remote/
 
 test:
   stage: test
@@ -14,7 +17,12 @@ test:
     key:
       files: [uv.lock]
     paths: [.uv-cache]
+  variables:
+    UV_DEFAULT_INDEX: ${PYPI_MIRROR}/simple
+    UV_FROZEN: "1"  # auch uv run: Lockfile nicht neu auflösen
   script:
+    # uv.lock enthält feste PyPI-URLs: nur im CI-Checkout auf den Spiegel umschreiben (Hashes bleiben gleich)
+    - sed -i -e "s#https://files.pythonhosted.org/packages/#${PYPI_MIRROR}/packages/packages/#g" -e "s#https://pypi.org/simple#${PYPI_MIRROR}/simple#g" uv.lock
     - uv sync --frozen
     - uv run ruff check
     - uv run ruff format --check
