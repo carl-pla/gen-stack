@@ -49,6 +49,9 @@ def cmd_policy_init(args: argparse.Namespace) -> int:
                        ("teams", args.teams), ("max_tage", args.max_tage)):  # fmt: skip
         if value is not None:
             m365[key] = value
+    from brain import cli_quellen
+
+    cli_quellen.apply_policy_flags(data, args)
     new = pol.from_dict(data)
     path = setup.write_policy(new, force=args.force or args.edit)
     print(f"Policy geschrieben: {path}")
@@ -285,7 +288,7 @@ def cmd_secret_delete(args: argparse.Namespace) -> int:
 def cmd_doctor(args: argparse.Namespace) -> int:
     from brain import doctor
 
-    checks = doctor.run()
+    checks = doctor.run(online=not args.offline)
     if args.json:
         _print_json([c.__dict__ for c in checks])
     else:
@@ -316,6 +319,9 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p.add_argument("--mail", choices=pol.M365_LEVELS)
     p.add_argument("--teams", choices=pol.M365_LEVELS)
     p.add_argument("--max-tage", type=int)
+    from brain import cli_quellen
+
+    cli_quellen.add_policy_flags(p)
     p.add_argument("--force", action="store_true", help="bestehende Policy ersetzen (mit Backup)")
     p.add_argument(
         "--edit", action="store_true", help="bestehende Policy laden und nur Angegebenes ändern"
@@ -390,6 +396,8 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
 
     sub.add_parser("mcp", help="MCP-Server (stdio) für Copilot/VS Code").set_defaults(func=cmd_mcp)
 
+    cli_quellen.add_parsers(sub)
+
     # secret
     p = sub.add_parser("secret", help="Zugangs-Tokens im Schlüsselbund (Werte nie sichtbar)")
     sec = p.add_subparsers(dest="secret_command", required=True)
@@ -404,6 +412,6 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p.set_defaults(func=cmd_secret_delete)
 
     # doctor
-    sub.add_parser("doctor", parents=[common], help="Einrichtung prüfen (nur lesend)").set_defaults(
-        func=cmd_doctor
-    )
+    p = sub.add_parser("doctor", parents=[common], help="Einrichtung prüfen (nur lesend)")
+    p.add_argument("--offline", action="store_true", help="Quellen nicht live testen")
+    p.set_defaults(func=cmd_doctor)

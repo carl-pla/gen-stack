@@ -110,12 +110,51 @@ def check_m365(policy: pol.Policy) -> list[Check]:
     return out
 
 
-def run(policy: pol.Policy | None = None) -> list[Check]:
+def check_quellen(policy: pol.Policy, online: bool = True) -> list[Check]:
+    from brain import quellen, secrets
+
+    out = []
+    for name, label in pol.QUELLE_NAMEN.items():
+        cfg: pol.Quelle = getattr(policy, name)
+        if not cfg.aktiv:
+            continue
+        if not cfg.url:
+            out.append(
+                Check(
+                    FEHLER,
+                    f"{label}: url fehlt",
+                    f"brain policy init --edit --{pol.QUELLE_CLI[name]}-url …",
+                )
+            )
+            continue
+        needs_token = name != "fluidtopics"
+        if needs_token and not secrets.where(name):
+            out.append(Check(FEHLER, f"{label}: kein Token",
+                             f"selbst im Terminal: brain secret set {name}"))  # fmt: skip
+            continue
+        if not online:
+            out.append(Check(INFO, f"{label}: konfiguriert (Verbindung nicht geprüft)"))
+            continue
+        try:
+            c = quellen.client(name, policy)
+            if name == "fluidtopics":
+                c.suche("test", limit=1)
+                detail = "Suche funktioniert"
+            else:
+                detail = "angemeldet" if any(c.ich().values()) else "verbunden"
+            out.append(Check(OK, f"{label}: {detail} ({cfg.url})"))
+        except BrainError as e:
+            out.append(Check(FEHLER, f"{label}: {e}", "URL und Token prüfen"))
+    return out
+
+
+def run(policy: pol.Policy | None = None, online: bool = True) -> list[Check]:
     try:
         policy = policy or pol.load()
     except BrainError as e:
         return [*check_install(), Check(FEHLER, str(e), "policy.toml korrigieren")]
-    return [*check_install(), *check_policy(policy), *check_vault(policy), *check_m365(policy)]
+    return [*check_install(), *check_policy(policy), *check_vault(policy), *check_m365(policy),
+            *check_quellen(policy, online)]  # fmt: skip
 
 
 def format_text(checks: list[Check]) -> str:

@@ -1,0 +1,192 @@
+"""Wissensquellen: Policy, Clients (Fake-HTTP, kein Netz), MCP-Gating, doctor."""
+
+from __future__ import annotations
+
+import json
+import tomllib
+
+import pytest
+
+from brain import doctor, mcp_server, quellen, secrets, setup
+from brain import policy as pol
+from brain.quellen.azdevops import AzDevOps, wiql_str
+from brain.quellen.fluidtopics import FluidTopics
+from brain.quellen.gitlab import GitLab
+from brain.vault import BrainError
+
+
+class Fake:
+    """Transport: (method, url-Teilstring) -> Antwort. Merkt sich alle Aufrufe."""
+
+    def __init__(self, routes: dict[tuple[str, str], object], status: int = 200):
+        self.routes, self.status, self.calls = routes, status, []
+
+    def __call__(self, method, url, headers, body):
+        self.calls.append((method, url, headers, json.loads(body) if body else None))
+        for (m, part), resp in self.routes.items():
+            if m == method and part in url:
+                raw = resp if isinstance(resp, bytes) else json.dumps(resp).encode()
+                return self.status, {}, raw
+        return 404, {}, b"{}"
+
+
+GL = pol.Quelle(aktiv=True, url="https://git.example", gruppen=("team",))
+ADO = pol.Quelle(aktiv=True, url="https://tfs.example/tfs", collection="TIA", projekt="TIA Portal")
+FT = pol.Quelle(aktiv=True, url="https://docs.example", sprache="de-DE")
+
+
+# --- Policy -------------------------------------------------------------------------------
+def test_policy_roundtrip_and_validation(tmp_path):
+    p = pol.from_dict({"gitlab": {"aktiv": True, "url": "https://git.example/", "gruppen": ["a"]},
+                       "azdevops": {"url": "https://tfs.example", "projekt": "P"}})  # fmt: skip
+    assert p.gitlab.url == "https://git.example" and p.allows("quelle_gitlab")
+    assert not p.allows("quelle_azdevops")  # nicht aktiv
+    again = pol.from_dict(tomllib.loads(setup.dump_toml(p)))
+    assert again.gitlab == p.gitlab and again.azdevops == p.azdevops
+    with pytest.raises(BrainError, match="https"):
+        pol.from_dict({"gitlab": {"url": "http://unsicher"}})
+
+
+def test_claude_rights_follow_quellen():
+    p = pol.from_dict({"vault": "C:/v", "gitlab": {"aktiv": True, "url": "https://g"}})
+    perms = pol.claude_settings(p)["permissions"]
+    assert "Bash(brain gitlab:*)" in perms["allow"]
+    assert "Bash(brain devops:*)" in perms["deny"] and "Bash(brain ft:*)" in perms["deny"]
+    assert "Bash(brain secret set:*)" in perms["deny"]  # Tokens tippt nur der User
+    assert "✅ GitLab lesen" in pol.rights_markdown(p)
+
+
+def test_policy_init_flags(tmp_path, monkeypatch, capsys):
+    from brain import cli
+
+    monkeypatch.setenv("BRAIN_POLICY", str(tmp_path / "policy.toml"))
+    assert cli.main(["policy", "init", "--vault", str(tmp_path), "--quelle-an", "azdevops",
+                     "--devops-url", "https://tfs.example/tfs/", "--devops-collection", "TIA",
+                     "--devops-projekt", "TIA Portal"]) == 0  # fmt: skip
+    p = pol.load()
+    assert p.allows("quelle_azdevops") and p.azdevops.url == "https://tfs.example/tfs"
+    assert p.azdevops.projekt == "TIA Portal"
+
+
+# --- GitLab -------------------------------------------------------------------------------
+def test_gitlab_groups_and_default_branch():
+    fake = Fake({
+        ("GET", "/groups/team/projects"): [{"path_with_namespace": "team/a", "id": 1}],
+        ("GET", "/repository/files/docs%2Freadme.md/raw"): b"# Hallo",
+        ("GET", "/projects/team%2Fa"): {"default_branch": "develop"},
+    })  # fmt: skip
+    gl = GitLab(GL, token="t0k", transport=fake)
+    assert gl.projekte()[0]["pfad"] == "team/a"
+    assert gl.datei("team/a", "docs/readme.md") == "# Hallo"
+    assert "ref=develop" in fake.calls[-1][1]
+    assert all(c[2]["PRIVATE-TOKEN"] == "t0k" for c in fake.calls)
+
+
+def test_gitlab_denied_message_has_no_token():
+    gl = GitLab(GL, token="supergeheim", transport=Fake({("GET", "/user"): {}}, status=401))
+    with pytest.raises(BrainError) as e:
+        gl.ich()
+    assert "supergeheim" not in str(e.value) and "brain secret set" in str(e.value)
+
+
+# --- Azure DevOps -------------------------------------------------------------------------
+def test_wiql_escaping():
+    assert wiql_str("O'Brien") == "'O''Brien'"
+
+
+def test_devops_meine_uses_me_and_keeps_order():
+    fake = Fake({
+        ("POST", "/_apis/wit/wiql"): {"workItems": [{"id": 7}, {"id": 3}]},
+        ("GET", "/_apis/wit/workitems?"): {"value": [
+            {"id": 3, "fields": {"System.Title": "B", "System.AssignedTo": {"displayName": "X"}}},
+            {"id": 7, "fields": {"System.Title": "A", "System.WorkItemType": "Bug"}}]},
+    })  # fmt: skip
+    ado = AzDevOps(ADO, token="pat", transport=fake)
+    items = ado.meine(typen=["Bug"])
+    assert [i["id"] for i in items] == [7, 3]
+    assert items[1]["zugewiesen"] == "X"
+    assert items[0]["url"] == "https://tfs.example/tfs/TIA/TIA%20Portal/_workitems/edit/7"
+    query = fake.calls[0][3]["query"]
+    assert "@Me" in query and "'TIA Portal'" in query and "'Bug'" in query and "NOT IN" in query
+    assert fake.calls[0][2]["Authorization"].startswith("Basic ")
+
+
+def test_devops_person_is_escaped():
+    fake = Fake({("POST", "/_apis/wit/wiql"): {"workItems": []}})
+    AzDevOps(ADO, token="pat", transport=fake).meine(person="O'Brien, Anna", offen=False)
+    query = fake.calls[0][3]["query"]
+    assert "'O''Brien, Anna'" in query and "@Me" not in query and "NOT IN" not in query
+
+
+def test_devops_item_markdown():
+    fake = Fake({
+        ("GET", "/workitems/5/updates"): {"value": [
+            {"revisedBy": {"displayName": "Anna"}, "fields": {
+                "System.State": {"oldValue": "New", "newValue": "Active"},
+                "System.History": {"newValue": "<p>Bitte prüfen</p>"}}}]},
+        ("GET", "/workitems/5?"): {"id": 5, "fields": {
+            "System.Title": "Absturz", "System.WorkItemType": "Bug", "System.State": "Active",
+            "Microsoft.VSTS.TCM.ReproSteps": "<ol><li>Öffnen</li></ol>"}},
+    })  # fmt: skip
+    text = AzDevOps(ADO, token="pat", transport=fake).item(5)
+    assert text.startswith("# Bug 5: Absturz")
+    assert "## Reproduktion" in text and "Öffnen" in text
+    assert "Status New → Active" in text and "„Bitte prüfen“" in text
+
+
+def test_devops_needs_project():
+    with pytest.raises(BrainError, match="projekt"):
+        AzDevOps(pol.Quelle(aktiv=True, url="https://x"), token="pat")
+
+
+# --- Fluid Topics -------------------------------------------------------------------------
+def test_ft_search_and_content():
+    fake = Fake({
+        ("POST", "/api/khub/clustered-search"): {"results": [{"entries": [{"topic": {
+            "title": "PLC-Variablen", "mapTitle": "Handbuch", "breadcrumb": ["A", "B"],
+            "mapId": "m1", "contentId": "c1", "readerUrl": "https://docs.example/r/x"}}]}]},
+        ("GET", "/maps/m1/topics/c1/content"): b"<div><p>Variablen deklarieren</p></div>",
+    })  # fmt: skip
+    ft = FluidTopics(FT, token=None, transport=fake)
+    hits = ft.suche("PLC")
+    assert hits[0]["pfad"] == "A > B" and hits[0]["content_id"] == "c1"
+    assert fake.calls[0][3]["contentLocale"] == "de-DE"
+    assert "Authorization" not in fake.calls[0][2]  # ohne Key: keine Auth
+    assert ft.inhalt("m1", "c1") == "Variablen deklarieren"
+
+
+# --- MCP, Client-Fabrik, doctor ------------------------------------------------------------
+def test_mcp_tools_only_for_enabled_sources():
+    base = {"schreiben": {"modus": "aus"}}
+    assert not any(n.startswith(("gitlab_", "devops_", "ft_")) for n in mcp_server.tools(
+        pol.from_dict(base)))  # fmt: skip
+    t = mcp_server.tools(
+        pol.from_dict({**base, "fluidtopics": {"aktiv": True, "url": "https://d"}})
+    )
+    assert {"ft_suche", "ft_inhalt"} <= set(t)
+    assert not any(n.startswith(("gitlab_", "devops_")) for n in t)
+
+
+def test_mcp_source_tool_checks_policy_at_call_time(set_policy):
+    t = mcp_server.tools(pol.from_dict({"fluidtopics": {"aktiv": True, "url": "https://d"}}))
+    set_policy('[fluidtopics]\naktiv = false\nurl = "https://d"\n')
+    with pytest.raises(BrainError, match="Gesperrt"):
+        t["ft_suche"]("x")
+
+
+def test_client_requires_token(monkeypatch):
+    monkeypatch.setattr(secrets, "_keyring", lambda: None)
+    monkeypatch.delenv("BRAIN_GITLAB_TOKEN", raising=False)
+    p = pol.from_dict({"gitlab": {"aktiv": True, "url": "https://g"}})
+    with pytest.raises(BrainError, match="brain secret set gitlab"):
+        quellen.client("gitlab", p)
+
+
+def test_doctor_flags_missing_token(monkeypatch):
+    monkeypatch.setattr(secrets, "_keyring", lambda: None)
+    monkeypatch.delenv("BRAIN_AZDEVOPS_TOKEN", raising=False)
+    p = pol.from_dict({"azdevops": {"aktiv": True, "url": "https://t", "projekt": "P"}})
+    checks = doctor.check_quellen(p, online=False)
+    assert checks[0].status == doctor.FEHLER and "brain secret set azdevops" in checks[0].hinweis
+    monkeypatch.setenv("BRAIN_AZDEVOPS_TOKEN", "x")
+    assert doctor.check_quellen(p, online=False)[0].status == doctor.INFO

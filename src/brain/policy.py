@@ -26,6 +26,15 @@ M365_READ_COMMANDS = {
     "teams": ("chats", "messages", "teams", "channels", "channel-messages"),
 }
 
+# Wissensquellen (nur lesen): Name -> Felder im Policy-Abschnitt (außer aktiv/url)
+QUELLEN = {
+    "gitlab": ("gruppen",),
+    "azdevops": ("collection", "projekt", "api_version"),
+    "fluidtopics": ("sprache",),
+}
+QUELLE_NAMEN = {"gitlab": "GitLab", "azdevops": "Azure DevOps", "fluidtopics": "Fluid Topics"}
+QUELLE_CLI = {"gitlab": "gitlab", "azdevops": "devops", "fluidtopics": "ft"}
+
 # Aktion -> Mindest-Schreibmodus
 WRITE_ACTIONS = {"inbox": "inbox", "einsortieren": "einsortieren", "voll": "voll"}
 
@@ -55,6 +64,19 @@ class M365:
 
 
 @dataclass(frozen=True)
+class Quelle:
+    """Eine Wissensquelle. Tokens stehen nie hier, sondern im Schlüsselbund (brain secret)."""
+
+    aktiv: bool = False
+    url: str = ""
+    gruppen: tuple[str, ...] = ()  # gitlab: Gruppen für Suche über mehrere Projekte
+    collection: str = ""  # azdevops (Server/TFS), bei dev.azure.com leer
+    projekt: str = ""  # azdevops
+    api_version: str = "5.0"  # azdevops
+    sprache: str = ""  # fluidtopics, z. B. de-DE
+
+
+@dataclass(frozen=True)
 class Policy:
     vault: str = ""
     gesperrt: tuple[str, ...] = ALWAYS_BLOCKED
@@ -63,6 +85,9 @@ class Policy:
     web: bool = False
     sandbox: str = "auto"  # auto | an | aus
     m365: M365 = field(default_factory=M365)
+    gitlab: Quelle = field(default_factory=Quelle)
+    azdevops: Quelle = field(default_factory=Quelle)
+    fluidtopics: Quelle = field(default_factory=Quelle)
     quelle: Path | None = None  # Datei, aus der geladen wurde (None = Defaults)
 
     # --- Abfragen -------------------------------------------------------------
@@ -79,6 +104,9 @@ class Policy:
             return self.allows(action.removesuffix("_pull")) and self.allows("inbox")
         if action == "m365_senden":
             return False  # v1: nicht implementiert
+        if action.startswith("quelle_") and action.removeprefix("quelle_") in QUELLEN:
+            q: Quelle = getattr(self, action.removeprefix("quelle_"))
+            return q.aktiv and bool(q.url)
         raise ValueError(f"unbekannte Aktion: {action}")
 
     def require(self, action: str) -> None:
@@ -109,6 +137,10 @@ def explain(policy: Policy, action: str) -> str:
         "m365_mail": "Outlook-Mail ist nicht freigegeben ([m365] aktiv / mail = 'lesen')",
         "m365_teams": "Teams ist nicht freigegeben ([m365] aktiv / teams = 'lesen')",
         "m365_senden": "Senden in M365 ist nicht implementiert",
+        **{
+            f"quelle_{k}": f"{v} ist nicht freigegeben ([{k}] aktiv = true und url)"
+            for k, v in QUELLE_NAMEN.items()
+        },
     }
     if action.endswith("_pull"):
         return f"{texts[action.removesuffix('_pull')]} oder Inbox-Schreiben gesperrt"
@@ -158,6 +190,8 @@ def from_dict(data: dict, quelle: Path | None = None) -> Policy:
     if not 1 <= m365.max_tage <= 365:
         raise BrainError("policy.toml: m365.max_tage muss zwischen 1 und 365 liegen", 2)
 
+    quellen = {name: _quelle(data.get(name, {}), name) for name in QUELLEN}
+
     return Policy(
         vault=str(_expect(data.get("vault", ""), str, "vault")),
         gesperrt=tuple(gesperrt),
@@ -166,7 +200,25 @@ def from_dict(data: dict, quelle: Path | None = None) -> Policy:
         web=bool(_expect(web.get("erlaubt", False), bool, "web.erlaubt")),
         sandbox=sandbox,
         m365=m365,
+        **quellen,
         quelle=quelle,
+    )
+
+
+def _quelle(raw: dict, name: str) -> Quelle:
+    _expect(raw, dict, name)
+    url = str(_expect(raw.get("url", ""), str, f"{name}.url")).rstrip("/")
+    if url and not url.startswith("https://"):
+        raise BrainError(f"policy.toml: {name}.url muss mit https:// beginnen", 2)
+    gruppen = [str(g) for g in _expect(raw.get("gruppen", []), list, f"{name}.gruppen")]
+    return Quelle(
+        aktiv=bool(_expect(raw.get("aktiv", False), bool, f"{name}.aktiv")),
+        url=url,
+        gruppen=tuple(gruppen),
+        collection=str(_expect(raw.get("collection", ""), str, f"{name}.collection")),
+        projekt=str(_expect(raw.get("projekt", ""), str, f"{name}.projekt")),
+        api_version=str(_expect(raw.get("api_version", "5.0"), str, f"{name}.api_version")),
+        sprache=str(_expect(raw.get("sprache", ""), str, f"{name}.sprache")),
     )
 
 
@@ -199,7 +251,16 @@ def to_dict(policy: Policy) -> dict:
             "max_tage": m.max_tage,
             "senden": m.senden,
         },
+        **{name: _quelle_dict(getattr(policy, name), name) for name in QUELLEN},
     }
+
+
+def _quelle_dict(q: Quelle, name: str) -> dict:
+    out: dict = {"aktiv": q.aktiv, "url": q.url}
+    for key in QUELLEN[name]:
+        value = getattr(q, key)
+        out[key] = list(value) if isinstance(value, tuple) else value
+    return out
 
 
 def with_changes(policy: Policy, **changes: object) -> Policy:
@@ -253,6 +314,12 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
         (allow if policy.allows(f"m365_{kind}_pull") else deny).append(
             f"Bash(brain m365 {kind} pull:*)"
         )
+
+    for name, cli in QUELLE_CLI.items():  # Quellen: nur lesende Befehle
+        (allow if policy.allows(f"quelle_{name}") else deny).append(f"Bash(brain {cli}:*)")
+    allow.append("Bash(brain doctor:*)")
+    allow.append("Bash(brain secret status:*)")
+    deny.append("Bash(brain secret set:*)")  # Tokens tippt der User selbst
 
     # Dateiwerkzeuge: Vault nur über brain, außer im Modus 'voll'
     (ask if policy.allows("voll") else deny).append(f"Edit({vault}/**)")
@@ -318,5 +385,9 @@ def rights_markdown(policy: Policy) -> str:
         f"- {yes if policy.allows('m365_mail') else no} Outlook-Mail lesen (`brain m365 mail`)",
         f"- {yes if policy.allows('m365_teams') else no} Teams lesen (`brain m365 teams`)",
         f"- {no} In M365 senden oder posten",
+        *[
+            f"- {yes if policy.allows(f'quelle_{k}') else no} {v} lesen (`brain {QUELLE_CLI[k]}`)"
+            for k, v in QUELLE_NAMEN.items()
+        ],
     ]
     return "\n".join(lines)

@@ -1,0 +1,140 @@
+"""CLI der Wissensquellen (nur lesen): `brain gitlab …`, `brain devops …`, `brain ft …`.
+
+Listen kommen als JSON (gut für Agents), Einzelinhalte als Text.
+Policy und Token prüft `quellen.client`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+from brain import policy as pol
+from brain import quellen
+
+
+def _out(data: object) -> int:
+    if isinstance(data, str):
+        print(data)
+    else:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _c(name: str):
+    return quellen.client(name, pol.load())
+
+
+def add_parsers(sub) -> None:
+    # gitlab
+    p = sub.add_parser("gitlab", help="GitLab lesen: Projekte, Issues, MRs, Dateien, Suche")
+    g = p.add_subparsers(dest="gitlab_command", required=True)
+    p = g.add_parser("ich", help="Verbindung testen: wem gehört der Token")
+    p.set_defaults(func=lambda a: _out(_c("gitlab").ich()))
+    p = g.add_parser("projekte")
+    p.add_argument("suche", nargs="?", default="")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").projekte(a.suche, a.limit)))
+    p = g.add_parser("issues")
+    p.add_argument("projekt", help="gruppe/projekt oder ID")
+    p.add_argument("--status", default="opened", choices=("opened", "closed", "all"))
+    p.add_argument("--suche", default="")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").issues(a.projekt, a.status, a.suche, a.limit)))
+    p = g.add_parser("issue")
+    p.add_argument("projekt")
+    p.add_argument("iid", type=int)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").issue(a.projekt, a.iid)))
+    p = g.add_parser("mr")
+    p.add_argument("projekt")
+    p.add_argument("--status", default="opened", choices=("opened", "merged", "closed", "all"))
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").mrs(a.projekt, a.status, a.limit)))
+    p = g.add_parser("datei")
+    p.add_argument("projekt")
+    p.add_argument("pfad")
+    p.add_argument("--ref", default="")
+    p.set_defaults(func=lambda a: _out(_c("gitlab").datei(a.projekt, a.pfad, a.ref)))
+    p = g.add_parser("suche", help="Code-Suche")
+    p.add_argument("begriff")
+    p.add_argument("--projekt", default="")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").suche(a.begriff, a.projekt, a.limit)))
+    p = g.add_parser("commits")
+    p.add_argument("projekt")
+    p.add_argument("--ref", default="")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=lambda a: _out(_c("gitlab").commits(a.projekt, a.ref, a.limit)))
+
+    # devops
+    p = sub.add_parser("devops", help="Azure DevOps lesen: eigene Work Items")
+    d = p.add_subparsers(dest="devops_command", required=True)
+    p = d.add_parser("ich", help="Verbindung testen: wem gehört der Token")
+    p.set_defaults(func=lambda a: _out(_c("azdevops").ich()))
+    p = d.add_parser("meine", help="mir zugewiesene Work Items, neueste zuerst")
+    p.add_argument("--alle", action="store_true", help="auch geschlossene")
+    p.add_argument("--typ", action="append", help="z. B. Bug, Task (mehrfach möglich)")
+    p.add_argument("--person", default="", help="Anzeigename einer anderen Person")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=lambda a: _out(
+        _c("azdevops").meine(not a.alle, a.typ, a.limit, a.person)))  # fmt: skip
+    p = d.add_parser("item", help="ein Work Item mit Verlauf")
+    p.add_argument("id", type=int)
+    p.add_argument("--verlauf", type=int, default=15)
+    p.set_defaults(func=lambda a: _out(_c("azdevops").item(a.id, a.verlauf)))
+
+    # fluid topics
+    p = sub.add_parser("ft", help="Fluid Topics lesen: Doku suchen und Topics lesen")
+    f = p.add_subparsers(dest="ft_command", required=True)
+    p = f.add_parser("suche")
+    p.add_argument("begriff")
+    p.add_argument("--sprache", default="", help="z. B. de-DE, en-US")
+    p.add_argument("--limit", type=int, default=10)
+    p.set_defaults(func=lambda a: _out(_c("fluidtopics").suche(a.begriff, a.sprache, a.limit)))
+    p = f.add_parser("inhalt")
+    p.add_argument("map_id")
+    p.add_argument("content_id")
+    p.set_defaults(func=lambda a: _out(_c("fluidtopics").inhalt(a.map_id, a.content_id)))
+    p = f.add_parser("dokumente")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=lambda a: _out(_c("fluidtopics").dokumente(a.limit)))
+
+
+def add_policy_flags(p: argparse.ArgumentParser) -> None:
+    """Flags für `brain policy init` (Quellen freigeben und konfigurieren)."""
+    p.add_argument("--quelle-an", action="append", default=[], choices=tuple(pol.QUELLEN),
+                   help="Quelle freigeben (mehrfach möglich)")  # fmt: skip
+    p.add_argument("--quelle-aus", action="append", default=[], choices=tuple(pol.QUELLEN))
+    p.add_argument("--gitlab-url")
+    p.add_argument("--gitlab-gruppen", help="kommagetrennt")
+    p.add_argument("--devops-url")
+    p.add_argument("--devops-collection")
+    p.add_argument("--devops-projekt")
+    p.add_argument("--devops-api-version")
+    p.add_argument("--ft-url")
+    p.add_argument("--ft-sprache")
+
+
+def apply_policy_flags(data: dict, args: argparse.Namespace) -> None:
+    def csv(v: str) -> list[str]:
+        return [x.strip() for x in v.split(",") if x.strip()]
+
+    fields = {
+        ("gitlab", "url"): args.gitlab_url,
+        ("gitlab", "gruppen"): csv(args.gitlab_gruppen)
+        if args.gitlab_gruppen is not None
+        else None,
+        ("azdevops", "url"): args.devops_url,
+        ("azdevops", "collection"): args.devops_collection,
+        ("azdevops", "projekt"): args.devops_projekt,
+        ("azdevops", "api_version"): args.devops_api_version,
+        ("fluidtopics", "url"): args.ft_url,
+        ("fluidtopics", "sprache"): args.ft_sprache,
+    }
+    for (section, key), value in fields.items():
+        if value is not None:
+            data[section][key] = value.rstrip("/") if key == "url" else value
+    for name in args.quelle_an:
+        data[name]["aktiv"] = True
+    for name in args.quelle_aus:
+        data[name]["aktiv"] = False
