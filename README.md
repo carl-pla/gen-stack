@@ -38,10 +38,15 @@ Du brauchst Zugriff auf dieses Repo und **entweder** GitHub Copilot in VS Code *
 
 ### Mit GitHub Copilot (VS Code)
 
-```bash
-git clone https://code.siemens.com/carl.placek/gen-stack.git
-code gen-stack
-```
+**Empfohlen: als Plugin installieren, ohne das Repo zu klonen.**
+
+1. Prüfen, dass die Einstellung `chat.plugins.enabled` aktiv ist.
+2. Befehlspalette (`Ctrl+Shift+P`) → **Chat: Open Customizations** → **Browse**.
+3. Das Plugin über die Repo-URL hinzufügen: `https://code.siemens.com/carl.placek/gen-stack.git`
+   und installieren.
+
+Ein Plugin, das du separat in Claude Code installiert hast, steht Copilot **nicht** automatisch zur Verfügung:
+Für VS Code musst du es hier einmal extra installieren.
 
 Im Copilot-Chat (Agent-Modus) `/setup` eingeben. Copilot führt dich durch alles:
 1. installiert die CLI `brain`,
@@ -49,6 +54,14 @@ Im Copilot-Chat (Agent-Modus) `/setup` eingeben. Copilot führt dich durch alles
 3. fragt deine Guardrails ab,
 4. richtet den MCP-Server `brain` in `<vault>/.vscode/mcp.json` ein,
 5. prüft alles mit `brain doctor`.
+
+Alternativ (z. B. zum Entwickeln) das Repo klonen und den Ordner öffnen: `/setup`, `/intro` und `/hilfe` liegen
+auch in `.github/skills/`.
+
+```bash
+git clone https://code.siemens.com/carl.placek/gen-stack.git
+code gen-stack
+```
 
 Danach zeigt `/intro` dein 2brain in fünf Minuten, und `/hilfe` listet alle Befehle. Für die tägliche Arbeit öffnest
 du den **Vault-Ordner** in VS Code.
