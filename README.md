@@ -16,6 +16,9 @@ Das Repo enthält:
 
 - **Python-CLI `brain`** (`src/brain/`): Suchen, Lesen, Inbox, Einsortieren, Setup, Policy, Outlook/Teams, MCP-Server.
 - **Claude-Code-Plugin `gen-stack`** (`skills/`, `agents/`, `hooks/`, `.claude-plugin/`) und sein eigener Marketplace.
+- **Copilot-Setup** (`.github/`): `/setup`, `/intro` und `/hilfe` direkt im geklonten Repo.
+- **Skill-Quellen** (`src/brain/skills/`): eine Quelle für beide Clients, daraus werden `skills/` und
+  `.github/skills/` erzeugt.
 - **Vault-Vorlage** (`src/brain/templates/vault/`): PARA-Ordner, Vorlagen, MOCs, Dashboard, `AGENTS.md`,
   Copilot-Dateien und `vault_checks.py`.
 
@@ -30,7 +33,27 @@ Das Repo enthält:
 
 ## Schnellstart (Kolleg:innen)
 
-Voraussetzungen: Claude Code, [uv](https://docs.astral.sh/uv/), Zugriff auf dieses Repo. Obsidian und VS Code optional.
+Du brauchst Zugriff auf dieses Repo und **entweder** GitHub Copilot in VS Code **oder** Claude Code.
+[uv](https://docs.astral.sh/uv/) installiert das Setup bei Bedarf mit. Obsidian ist optional.
+
+### Mit GitHub Copilot (VS Code)
+
+```bash
+git clone https://code.siemens.com/carl.placek/gen-stack.git
+code gen-stack
+```
+
+Im Copilot-Chat (Agent-Modus) `/setup` eingeben. Copilot führt dich durch alles:
+1. installiert die CLI `brain`,
+2. legt deinen Vault an,
+3. fragt deine Guardrails ab,
+4. richtet den MCP-Server `brain` in `<vault>/.vscode/mcp.json` ein,
+5. prüft alles mit `brain doctor`.
+
+Danach zeigt `/intro` dein 2brain in fünf Minuten, und `/hilfe` listet alle Befehle. Für die tägliche Arbeit öffnest
+du den **Vault-Ordner** in VS Code.
+
+### Mit Claude Code
 
 ```text
 /plugin marketplace add https://code.siemens.com/carl.placek/gen-stack.git
@@ -46,15 +69,19 @@ Claude Code neu starten, dann:
 Das Setup installiert die CLI (`uv tool install`), legt deinen Vault an oder bindet einen bestehenden an, fragt die
 Guardrails ab, bindet auf Wunsch Outlook/Teams an und erzeugt die Rechte. Danach Claude Code **im Vault-Ordner** starten.
 
-Ohne Claude Code (nur Copilot):
+Von Hand, ohne Agent:
 
 ```bash
-uv tool install "gen-stack[m365,mcp] @ git+https://code.siemens.com/carl.placek/gen-stack.git"
+uv tool install "gen-stack[m365,mcp,quellen] @ git+https://code.siemens.com/carl.placek/gen-stack.git"
 brain setup vault ~/2brain --name Alex
 brain policy init --vault ~/2brain --modus inbox
 brain policy apply
+brain doctor           # prüft Vault, Policy, MCP und Zugänge
 code ~/2brain          # MCP-Server "brain" in .vscode/mcp.json starten, siehe docs/copilot.md
 ```
+
+Zugangs-Tokens für weitere Quellen tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen im
+Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
 
 ## Guardrails in einem Satz je Modus
 
@@ -103,7 +130,7 @@ uv sync                       # inkl. dev-Abhängigkeiten
 uv run pytest -q              # Tests (Fixture-Vault, Fake-Graph, kein Netz)
 uv run ruff check && uv run ruff format --check
 claude plugin validate .
-uv run python scripts/sync_agents.py   # nach Änderungen an src/brain/roles/ (Plugin-Agents)
+uv run python scripts/sync_agents.py   # nach Änderungen an src/brain/roles/ oder src/brain/skills/
 ```
 
 CI: `.gitlab-ci.yml` (Pakete über den internen Artifactory-Spiegel).

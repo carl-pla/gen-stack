@@ -4,10 +4,11 @@ description: Wertet die aktuelle Sitzung aus. Neue Fakten und Learnings landen i
 disable-model-invocation: true
 argument-hint: "[optional: Fokus]"
 ---
+<!-- generiert aus src/brain/skills/reflect/SKILL.md: dort bearbeiten, nicht hier -->
 
 # Reflect
 
-Fokus (optional): $ARGUMENTS. Läuft nur im Hauptgespräch (ein Subagent sieht den Verlauf nicht).
+Fokus (optional): der Text nach dem Befehl. Läuft nur im Hauptgespräch (ein Subagent sieht den Verlauf nicht).
 
 ## 1. Sammeln
 | Kategorie | Merkmal |

@@ -248,6 +248,51 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     return mcp_server.main()
 
 
+# --- secret, doctor -------------------------------------------------------------
+def cmd_secret_set(args: argparse.Namespace) -> int:
+    import getpass
+
+    from brain import secrets
+
+    value = getpass.getpass(f"Token für {args.name} (Eingabe bleibt unsichtbar): ")
+    secrets.set_(args.name, value)
+    print(f"gespeichert: {args.name} (Schlüsselbund, Dienst {secrets.SERVICE})")
+    return 0
+
+
+def cmd_secret_status(args: argparse.Namespace) -> int:
+    from brain import secrets
+
+    names = args.namen or []
+    rows = {name: secrets.where(name) for name in names}
+    if args.json:
+        _print_json(rows)
+    else:
+        for name, where in rows.items():
+            print(f"{'✓' if where else '✗'} {name}: {where or 'kein Token'}")
+        if not names:
+            print("Namen angeben, z. B.: brain secret status gitlab azdevops")
+    return 0 if all(rows.values()) else 1
+
+
+def cmd_secret_delete(args: argparse.Namespace) -> int:
+    from brain import secrets
+
+    print("gelöscht" if secrets.delete(args.name) else "nichts zu löschen")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    from brain import doctor
+
+    checks = doctor.run()
+    if args.json:
+        _print_json([c.__dict__ for c in checks])
+    else:
+        print(doctor.format_text(checks))
+    return 1 if any(c.status == doctor.FEHLER for c in checks) else 0
+
+
 # --- Parser --------------------------------------------------------------------
 def _bool_flag(p: argparse.ArgumentParser, name: str, help_: str) -> None:
     p.add_argument(f"--{name}", dest=name.replace("-", "_"), action=argparse.BooleanOptionalAction,
@@ -344,3 +389,21 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p.set_defaults(func=cmd_teams_pull)
 
     sub.add_parser("mcp", help="MCP-Server (stdio) für Copilot/VS Code").set_defaults(func=cmd_mcp)
+
+    # secret
+    p = sub.add_parser("secret", help="Zugangs-Tokens im Schlüsselbund (Werte nie sichtbar)")
+    sec = p.add_subparsers(dest="secret_command", required=True)
+    p = sec.add_parser("set", help="Token unsichtbar eingeben und speichern")
+    p.add_argument("name", help="z. B. gitlab, azdevops, fluidtopics")
+    p.set_defaults(func=cmd_secret_set)
+    p = sec.add_parser("status", parents=[common], help="wo liegt welcher Token (ohne Wert)")
+    p.add_argument("namen", nargs="*")
+    p.set_defaults(func=cmd_secret_status)
+    p = sec.add_parser("delete", help="Token aus dem Schlüsselbund löschen")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_secret_delete)
+
+    # doctor
+    sub.add_parser("doctor", parents=[common], help="Einrichtung prüfen (nur lesend)").set_defaults(
+        func=cmd_doctor
+    )

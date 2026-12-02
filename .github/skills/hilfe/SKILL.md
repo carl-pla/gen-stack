@@ -1,0 +1,36 @@
+---
+name: hilfe
+description: Kurze Übersicht aller gen-stack-Befehle (Skills, Agents und brain-CLI). Verwenden bei /hilfe, "help", "welche befehle gibt es", "was kannst du".
+disable-model-invocation: true
+---
+<!-- generiert aus src/brain/skills/hilfe/SKILL.md: dort bearbeiten, nicht hier -->
+
+# Hilfe
+
+Genau diese Übersicht ausgeben (Befehlspräfix hier: `/`), darunter die Ausgabe von `brain policy show`.
+Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
+
+```
+🧠 gen-stack
+
+  Befehle im Chat
+  setup [rechte|m365]   Einrichten, Guardrails ändern, Outlook/Teams anbinden
+  intro                 Kurze Tour durch dein 2brain
+  hilfe                 Diese Übersicht
+  Nur Claude Code:      brain · inbox-einsortieren · m365 · reflect
+                        Agents: recherche · vault-pfleger
+  Copilot im Vault:     /fragen · /inbox-einsortieren · /m365-abholen
+
+  brain-CLI (jeder Agent, jedes Terminal)
+  brain doctor                      Einrichtung prüfen (Vault, Policy, MCP, Zugänge)
+  brain search|read|related         lesen
+  brain inbox add                   neue Rohnotiz
+  brain move|set [--apply]          einsortieren (ohne --apply nur Trockenlauf)
+  brain m365 mail|teams …           Outlook/Teams lesen, … pull = in die Inbox
+  brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
+  brain secret set|status|delete    Zugangs-Tokens im Schlüsselbund (nie im Chat)
+  brain setup vault <ordner>        neuen Vault anlegen
+  brain mcp                         MCP-Server für Copilot/VS Code
+
+  Software-Projekte: eigenes Plugin software-plugin
+```

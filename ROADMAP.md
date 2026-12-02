@@ -17,12 +17,20 @@
 - [x] Skills nur per Slash-Befehl (keine Grundlast im Kontext)
 - [x] Plugin-Agents `recherche` und `vault-pfleger`, Lizenz Apache-2.0, GitLab-CI
 
+## Erledigt (0.7)
+
+- [x] Setup ohne Claude Code: `/setup`, `/intro` und `/hilfe` in Copilot direkt im geklonten Repo
+- [x] Eine Skill-Quelle für beide Clients (`src/brain/skills/` → `skills/` und `.github/skills/`)
+- [x] `brain doctor` (Installation, Policy, Vault, MCP, M365) und `brain secret` (Tokens im Schlüsselbund)
+
 ## Als Nächstes
+
+- [ ] Wissensquellen als CLI und MCP: GitLab, Azure DevOps (eigene Work Items), Fluid Topics
+- [ ] Profil `tia-docu`: Team-URLs, Docu-Writer-Agent, Writing Rules, OneNote
 
 - [ ] M365 mit einer echten App-Registrierung end-to-end testen
 - [ ] Kalender (`Calendars.Read`): Termine als Gesprächsnotiz-Gerüst mit Teilnehmenden
 - [ ] OneDrive/SharePoint (`Files.Read`): Dokumente suchen, Link + Zusammenfassung in die Inbox
-- [ ] `brain doctor`: Installation, Policy, Rechte, Login und Vault-Checks in einem Befehl prüfen
 
 ## Später
 

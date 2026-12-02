@@ -1,4 +1,4 @@
-"""Skills kosten nur Kontext, wenn man sie aufruft: alle nur per Slash-Befehl."""
+"""Skills: eine Quelle, zwei Clients. Nur per Slash-Befehl, nur Konstrukte, die beide kennen."""
 
 from __future__ import annotations
 
@@ -6,15 +6,57 @@ from pathlib import Path
 
 import pytest
 
-from brain.vault import parse_frontmatter
+from brain import skillgen
+from brain.vault import BrainError, parse_frontmatter
 
-SKILLS = sorted((Path(__file__).resolve().parent.parent / "skills").glob("*/SKILL.md"))
+REPO = Path(__file__).resolve().parent.parent
+SOURCES = skillgen.builtin()
 
 
-@pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
-def test_skill_is_user_invoked_only(skill):
-    data = parse_frontmatter(skill.read_text(encoding="utf-8"))
-    assert data.get("name") == skill.parent.name
+def test_generated_files_match_sources():
+    stale = [
+        p.relative_to(REPO).as_posix()
+        for p, text in skillgen.targets(REPO).items()
+        if not p.exists() or p.read_text(encoding="utf-8") != text
+    ]
+    assert not stale, f"veraltet, bitte scripts/sync_agents.py ausführen: {stale}"
+    assert not skillgen.stale(REPO)
+
+
+@pytest.mark.parametrize("path", sorted(skillgen.targets(REPO)), ids=lambda p: p.parent.name)
+def test_generated_skill_is_user_invoked_only(path):
+    text = path.read_text(encoding="utf-8")
+    data = parse_frontmatter(text)
+    assert data.get("name") == path.parent.name
     assert data.get("disable-model-invocation") == "true", (
         "sonst lädt jede Sitzung die Beschreibung"
     )
+    assert "ziele" not in data and "{{" not in text
+
+
+def test_setup_intro_hilfe_exist_for_copilot():
+    names = {s.name for s in SOURCES if "repo" in s.ziele}
+    assert {"setup", "intro", "hilfe"} <= names
+
+
+def test_commands_rendered_per_client():
+    setup = next(s for s in SOURCES if s.name == "setup")
+    assert "/gen-stack:intro" in skillgen.render(setup, "plugin")
+    copilot = skillgen.render(setup, "repo")
+    assert "/intro" in copilot and "/gen-stack:" not in copilot
+
+
+@pytest.mark.parametrize(
+    "extra",
+    ["Modus: $ARGUMENTS", "allowed-tools: Bash", "Stand: !`git status`"],
+)
+def test_client_specific_constructs_rejected(extra):
+    text = f"---\nname: x\ndescription: d\ndisable-model-invocation: true\n---\n{extra}\n"
+    with pytest.raises(BrainError):
+        skillgen.parse(text, "src/brain/skills/x/SKILL.md")
+
+
+def test_model_invocation_required():
+    text = "---\nname: x\ndescription: d\n---\nText\n"
+    with pytest.raises(BrainError, match="disable-model-invocation"):
+        skillgen.parse(text, "src/brain/skills/x/SKILL.md")

@@ -1,6 +1,6 @@
 [project]
 name = "gen-stack"
-version = "0.6.0"
+version = "0.7.0"
 description = "2brain-Vault für Agents: brain-CLI mit Guardrails (Policy), Setup, Outlook/Teams über Graph, MCP"
 readme = "README.md"
 license = "Apache-2.0"
@@ -11,6 +11,7 @@ dependencies = []
 [project.optional-dependencies]
 m365 = ["msal>=1.28", "msal-extensions>=1.2"]
 mcp = ["mcp>=1.2,<2"]
+quellen = ["keyring>=25"]
 
 [project.scripts]
 brain = "brain.cli:main"

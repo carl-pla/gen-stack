@@ -3,32 +3,34 @@ name: hilfe
 description: Kurze Übersicht aller gen-stack-Befehle (Skills, Agents und brain-CLI). Verwenden bei /gen-stack:hilfe, "help", "welche befehle gibt es", "was kannst du".
 disable-model-invocation: true
 ---
+<!-- generiert aus src/brain/skills/hilfe/SKILL.md: dort bearbeiten, nicht hier -->
 
 # Hilfe
 
-Genau diese Übersicht ausgeben, darunter die Ausgabe von `brain policy show` (fehlt `brain`: Hinweis
-„Noch nicht eingerichtet → `/gen-stack:setup`“).
+Genau diese Übersicht ausgeben (Befehlspräfix hier: `/gen-stack:`), darunter die Ausgabe von `brain policy show`.
+Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/gen-stack:setup`“.
 
 ```
 🧠 gen-stack
 
-  Skills
-  /gen-stack:setup [rechte|m365]   Einrichten, Guardrails ändern, Outlook/Teams anbinden
-  /gen-stack:brain                 Im 2brain suchen, lesen, in die Inbox legen
-  /gen-stack:inbox-einsortieren    Inbox einsortieren (Trockenlauf, dann nach OK)
-  /gen-stack:m365 [Frage]          Outlook-Mails und Teams lesen, in die Inbox holen
-  /gen-stack:reflect               Sitzung auswerten, Learnings festhalten
-  /gen-stack:hilfe                 Diese Übersicht
+  Befehle im Chat
+  setup [rechte|m365]   Einrichten, Guardrails ändern, Outlook/Teams anbinden
+  intro                 Kurze Tour durch dein 2brain
+  hilfe                 Diese Übersicht
+  Nur Claude Code:      brain · inbox-einsortieren · m365 · reflect
+                        Agents: recherche · vault-pfleger
+  Copilot im Vault:     /fragen · /inbox-einsortieren · /m365-abholen
 
-  Agents: recherche · vault-pfleger
-  Software-Projekte: eigenes Plugin software-plugin (/software-plugin:hilfe)
-
-  brain-CLI
+  brain-CLI (jeder Agent, jedes Terminal)
+  brain doctor                      Einrichtung prüfen (Vault, Policy, MCP, Zugänge)
   brain search|read|related         lesen
   brain inbox add                   neue Rohnotiz
   brain move|set [--apply]          einsortieren (ohne --apply nur Trockenlauf)
   brain m365 mail|teams …           Outlook/Teams lesen, … pull = in die Inbox
   brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
+  brain secret set|status|delete    Zugangs-Tokens im Schlüsselbund (nie im Chat)
   brain setup vault <ordner>        neuen Vault anlegen
   brain mcp                         MCP-Server für Copilot/VS Code
+
+  Software-Projekte: eigenes Plugin software-plugin
 ```
