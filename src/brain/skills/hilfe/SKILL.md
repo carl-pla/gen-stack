@@ -14,7 +14,7 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `{{CMD}}setup`“.
 🧠 gen-stack
 
   Befehle im Chat
-  setup [rechte|m365]   Einrichten, Guardrails ändern, Outlook/Teams anbinden
+  setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
   intro                 Kurze Tour durch dein 2brain
   hilfe                 Diese Übersicht
   Nur Claude Code:      brain · inbox-einsortieren · m365 · reflect
@@ -27,6 +27,7 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `{{CMD}}setup`“.
   brain inbox add                   neue Rohnotiz
   brain move|set [--apply]          einsortieren (ohne --apply nur Trockenlauf)
   brain m365 mail|teams …           Outlook/Teams lesen, … pull = in die Inbox
+  brain gitlab|devops|ft …          Wissensquellen lesen (GitLab, Azure DevOps, Fluid Topics)
   brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
   brain secret set|status|delete    Zugangs-Tokens im Schlüsselbund (nie im Chat)
   brain setup vault <ordner>        neuen Vault anlegen

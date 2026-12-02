@@ -25,6 +25,9 @@ Tour.
 3. Copilot-Chat im **Agent**-Modus öffnen. Die Tools `search`, `read`, `related`, `rights` und je nach Policy
    `inbox_add`, `m365_mail_list`, `m365_mail_read`, `m365_teams_chats`, `m365_teams_messages` stehen bereit.
 4. Für Outlook/Teams vorher einmal im Terminal `brain m365 login`.
+5. Freigegebene Wissensquellen bringen eigene Tools mit: `gitlab_projekte`, `gitlab_issues`, `gitlab_issue`,
+   `gitlab_mrs`, `gitlab_datei`, `gitlab_suche`, `gitlab_commits`, `devops_meine`, `devops_item`, `ft_suche`,
+   `ft_inhalt`. Tokens setzt du vorher selbst: `brain secret set gitlab|azdevops|fluidtopics`.
 
 ## Beispiele
 

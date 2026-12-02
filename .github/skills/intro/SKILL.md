@@ -36,7 +36,9 @@ Websuche, Outlook/Teams. Ein Satz, wie man sie ändert: /setup rechte.
 - **CLI** (für jeden Agent im Terminal): `brain search`, `brain read`, `brain related`, `brain inbox add`,
   `brain move|set` (nur Trockenlauf ohne `--apply`), `brain m365 …`, `brain doctor`.
 - **MCP-Server `brain`** (Copilot in VS Code): dieselben Funktionen als Tools (`search`, `read`, `related`,
-  `rights`, je nach Rechten `inbox_add` und M365-Tools). Jeder Aufruf prüft deine Policy.
+  `rights`, je nach Rechten `inbox_add`, M365-Tools und Quellen-Tools). Jeder Aufruf prüft deine Policy.
+- **Wissensquellen** (nur die freigegebenen, siehe Rechte): `brain gitlab …` / `gitlab_*`,
+  `brain devops meine|item` / `devops_*`, `brain ft suche|inhalt` / `ft_*`.
 - **Befehle im Chat:** /hilfe zeigt alle.
 
 ## 5. Ausprobieren
@@ -44,4 +46,5 @@ Drei Beispiele anbieten, passend zu den Bereichen aus `AGENTS.md` (`brain read A
 - „Was steht in meinem 2brain zu <Thema>?“
 - „Leg eine Notiz in die Inbox: <Idee>.“
 - „Welche Projekte habe ich gerade?“
+- Mit Quellen z. B.: „Was sind meine offenen Work Items?“ oder „Was sagt die Doku zu <Thema>?“
 Fragen, ob der User eines davon jetzt ausprobieren möchte.

@@ -96,6 +96,80 @@ def tools(policy: pol.Policy) -> dict[str, Callable]:
             return "\n".join(render.message_line(m) for m in msgs)
 
         out.update(m365_teams_chats=m365_teams_chats, m365_teams_messages=m365_teams_messages)
+
+    out.update(quellen_tools(policy))
+    return out
+
+
+def _q(name: str):
+    """Client zum Zeitpunkt des Aufrufs: aktuelle Policy und aktueller Token."""
+    from brain import quellen
+
+    return quellen.client(name, pol.load())
+
+
+def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
+    """Tools der Wissensquellen (nur lesen), nur für freigegebene Quellen."""
+    out: dict[str, Callable] = {}
+    if policy.allows("quelle_gitlab"):
+
+        def gitlab_projekte(suche: str = "", limit: int = 20):
+            """GitLab-Projekte finden (in den konfigurierten Gruppen bzw. eigene): Pfad, id, URL."""
+            return _q("gitlab").projekte(suche, limit)
+
+        def gitlab_issues(projekt: str, status: str = "opened", suche: str = "", limit: int = 20):
+            """Issues eines Projekts (projekt = 'gruppe/name'), status: opened | closed | all."""
+            return _q("gitlab").issues(projekt, status, suche, limit)
+
+        def gitlab_issue(projekt: str, iid: int):
+            """Ein Issue mit Beschreibung und Kommentaren."""
+            return _q("gitlab").issue(projekt, iid)
+
+        def gitlab_mrs(projekt: str, status: str = "opened", limit: int = 20):
+            """Merge Requests eines Projekts, status: opened | merged | closed | all."""
+            return _q("gitlab").mrs(projekt, status, limit)
+
+        def gitlab_datei(projekt: str, pfad: str, ref: str = ""):
+            """Inhalt einer Datei (ref leer = Default-Branch)."""
+            return _q("gitlab").datei(projekt, pfad, ref)
+
+        def gitlab_suche(begriff: str, projekt: str = "", limit: int = 20):
+            """Code-Suche in einem Projekt oder in den konfigurierten Gruppen."""
+            return _q("gitlab").suche(begriff, projekt, limit)
+
+        def gitlab_commits(projekt: str, ref: str = "", limit: int = 20):
+            """Letzte Commits eines Projekts."""
+            return _q("gitlab").commits(projekt, ref, limit)
+
+        out.update(gitlab_projekte=gitlab_projekte, gitlab_issues=gitlab_issues,
+                   gitlab_issue=gitlab_issue, gitlab_mrs=gitlab_mrs, gitlab_datei=gitlab_datei,
+                   gitlab_suche=gitlab_suche, gitlab_commits=gitlab_commits)  # fmt: skip
+
+    if policy.allows("quelle_azdevops"):
+
+        def devops_meine(offen: bool = True, typen: list[str] | None = None, limit: int = 50,
+                         person: str = ""):  # fmt: skip
+            """Eigene Work Items (dem Token-Besitzer zugewiesen), neueste zuerst. typen z. B.
+            ['Bug', 'Task']; person = Anzeigename, um die Items einer anderen Person zu sehen."""
+            return _q("azdevops").meine(offen, typen, limit, person)
+
+        def devops_item(id: int, verlauf: int = 15):
+            """Ein Work Item als Text: Beschreibung, Reproduktion, Akzeptanzkriterien, Verlauf."""
+            return _q("azdevops").item(id, verlauf)
+
+        out.update(devops_meine=devops_meine, devops_item=devops_item)
+
+    if policy.allows("quelle_fluidtopics"):
+
+        def ft_suche(begriff: str, sprache: str = "", limit: int = 10):
+            """Dokumentation durchsuchen: Titel, Pfad, Auszug, map_id/content_id, URL."""
+            return _q("fluidtopics").suche(begriff, sprache, limit)
+
+        def ft_inhalt(map_id: str, content_id: str):
+            """Ein Topic als Text lesen (ids aus ft_suche)."""
+            return _q("fluidtopics").inhalt(map_id, content_id)
+
+        out.update(ft_suche=ft_suche, ft_inhalt=ft_inhalt)
     return out
 
 

@@ -80,7 +80,9 @@ brain doctor           # prüft Vault, Policy, MCP und Zugänge
 code ~/2brain          # MCP-Server "brain" in .vscode/mcp.json starten, siehe docs/copilot.md
 ```
 
-Zugangs-Tokens für weitere Quellen tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen im
+**Wissensquellen** (nur lesen, je einzeln freizugeben): GitLab (`brain gitlab`), Azure DevOps / TFS mit deinen
+Work Items (`brain devops`) und Fluid Topics (`brain ft`), dieselben Funktionen auch als MCP-Tools für Copilot.
+Einrichten mit `/setup quellen`. Zugangs-Tokens tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen im
 Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
 
 ## Guardrails in einem Satz je Modus

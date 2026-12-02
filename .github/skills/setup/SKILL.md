@@ -2,17 +2,17 @@
 name: setup
 description: Richtet gen-stack für dich ein oder ändert die Guardrails. Installiert die brain-CLI, legt deinen eigenen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, was der Agent lesen und schreiben darf, bindet optional Outlook/Teams an und richtet MCP für Copilot sowie die Rechte für Claude Code ein. Verwenden bei /setup, "gen-stack einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
 disable-model-invocation: true
-argument-hint: "[rechte | m365]"
+argument-hint: "[rechte | quellen | m365]"
 ---
 <!-- generiert aus src/brain/skills/setup/SKILL.md: dort bearbeiten, nicht hier -->
 
 # gen-stack Setup
 
-Modus = der Text nach dem Befehl: leer = Ersteinrichtung, `rechte` = nur Guardrails ändern, `m365` = nur
-Outlook/Teams anbinden.
+Modus = der Text nach dem Befehl: leer = Ersteinrichtung, `rechte` = nur Guardrails ändern, `quellen` = nur
+Wissensquellen anbinden, `m365` = nur Outlook/Teams anbinden.
 
 So arbeitest du:
-- Deutsch, freundlich, knapp. Kündige jeden Schritt kurz an (`Schritt 2/6: Vault`). Erkläre bei jeder Rechte-Frage
+- Deutsch, freundlich, knapp. Kündige jeden Schritt kurz an (`Schritt 2/7: Vault`). Erkläre bei jeder Rechte-Frage
   in einem Satz, was sie bedeutet.
 - **Fragen:** mit dem Frage-Werkzeug des Clients (Claude Code: AskUserQuestion). Gibt es keins: als nummerierte
   Liste im Chat mit Empfehlung, dann auf die Antwort warten. Höchstens 4 Fragen auf einmal.
@@ -30,7 +30,7 @@ So arbeitest du:
   Meldet uv, dass das Tool-Verzeichnis nicht im PATH ist: `uv tool update-shell` ausführen, neues Terminal.
 
 Bei `rechte`: `brain policy show` zeigen, dann direkt zu Schritt 3 und nur ändern, was der User ändern will
-(`brain policy init --edit …`). Bei `m365`: direkt zu Schritt 5.
+(`brain policy init --edit …`). Bei `m365`: direkt zu Schritt 6. Bei `quellen`: direkt zu Schritt 5.
 
 ## 2. Vault
 Frage: **Neuen Vault anlegen** (empfohlen, z. B. `~/2brain`) oder **bestehenden Obsidian-Ordner nutzen**? Dazu Pfad
@@ -65,7 +65,28 @@ Gibt es schon eine Policy: `--edit` statt neu (nur Angegebenes ändern).
   MCP-Server für Copilot (`<vault>/.vscode/mcp.json`) und den Rechte-Block in die Instruktionen.
   Nur auf Wunsch `--global` (führt `~/.claude/settings.json` zusammen, mit Backup, fremde Regeln bleiben).
 
-## 5. Outlook und Teams (optional)
+## 5. Wissensquellen (optional)
+Frage (Mehrfachauswahl), welche Quellen der Agent **lesen** darf. Jede Quelle ist nur lesend, schreiben geht nie:
+- **GitLab:** Projekte, Issues, Merge Requests, Dateien, Code-Suche. Braucht URL (z. B. `https://code.siemens.com`)
+  und optional Gruppen für die Suche über mehrere Projekte.
+- **Azure DevOps / TFS:** eigene Work Items mit Verlauf. Braucht URL (bei TFS inkl. `/tfs`), Collection und Projekt.
+- **Fluid Topics:** Produktdokumentation durchsuchen und lesen. Braucht die Portal-URL, optional Sprache (`de-DE`).
+
+Für die gewählten Quellen URL und Einstellungen erfragen, dann in einem Befehl:
+```
+brain policy init --edit --quelle-an gitlab --gitlab-url "<url>" --gitlab-gruppen "<g1,g2>"   --quelle-an azdevops --devops-url "<url>" --devops-collection "<c>" --devops-projekt "<p>"   --quelle-an fluidtopics --ft-url "<url>" --ft-sprache de-DE
+```
+**Tokens** (nie im Chat): Erkläre, welchen Token der User anlegen soll, und dass er ihn **selbst** in einem eigenen
+Terminal eingibt. Die Eingabe bleibt unsichtbar und landet im Schlüsselbund des Betriebssystems:
+- GitLab: Personal Access Token mit nur `read_api` (Einstellungen → Access Tokens), dann `brain secret set gitlab`.
+- Azure DevOps: PAT mit „Work Items: Read“ (Profil → Security → Personal access tokens), dann
+  `brain secret set azdevops`.
+- Fluid Topics: nur wenn das Portal einen API-Key verlangt, dann `brain secret set fluidtopics`.
+
+Warte, bis der User fertig ist, und prüfe mit `brain secret status gitlab azdevops` (zeigt nie den Wert). Dann
+`brain policy apply`, damit Copilot (MCP) und Claude Code die neuen Werkzeuge kennen.
+
+## 6. Outlook und Teams (optional)
 Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrierung (Tenant-ID, Client-ID)?
 - Nein: `docs/m365-app-registrierung.md` aus dem gen-stack-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
   aus. Alles andere funktioniert ohne.
@@ -73,8 +94,9 @@ Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrie
   `brain policy apply`. Den Login führt der User **selbst** in einem eigenen Terminal aus: `brain m365 login`
   (Device-Code im Browser). Danach `brain m365 whoami` als Test.
 
-## 6. Prüfen und Abschluss
-- `brain doctor` ausführen. Jedes ✗ mit dem angezeigten Hinweis beheben oder dem User erklären.
+## 7. Prüfen und Abschluss
+- `brain doctor` ausführen (testet auch die Verbindung zu jeder freigegebenen Quelle). Jedes ✗ mit dem angezeigten
+  Hinweis beheben oder dem User erklären.
 - Kurz sagen, wie es weitergeht:
   - **Copilot (VS Code):** den Vault-Ordner öffnen (`code "<pfad>"`), unter „MCP-Server“ `brain` starten bzw.
     vertrauen. Im Chat (Agent-Modus) stehen dann die Prompts `/fragen`, `/inbox-einsortieren`, `/m365-abholen`.

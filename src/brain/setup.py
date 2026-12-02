@@ -130,6 +130,15 @@ COMMENTS = {
     "teams": "aus | lesen",
     "max_tage": "wie weit zurück gelesen wird (1-365)",
     "senden": "reserviert, in v1 nicht implementiert",
+    "url": "Basis-URL (https://…)",
+    "gruppen": "Gruppen für die Suche über mehrere Projekte",
+    "collection": "Collection (Azure DevOps Server/TFS), bei dev.azure.com leer",
+    "projekt": "Projektname",
+    "api_version": "REST-API-Version",
+    "sprache": "Inhaltssprache, z. B. de-DE (leer = alle)",
+    "gitlab.aktiv": "GitLab lesen (Token: brain secret set gitlab)",
+    "azdevops.aktiv": "Azure DevOps lesen (Token: brain secret set azdevops)",
+    "fluidtopics.aktiv": "Fluid Topics lesen (API-Key optional: brain secret set fluidtopics)",
 }
 
 
@@ -142,7 +151,10 @@ def dump_toml(policy: pol.Policy) -> str:
     for section, values in data.items():
         if isinstance(values, dict):
             lines += ["", f"[{section}]"]
-            lines += [f"{k} = {_toml_value(v)}  # {COMMENTS[k]}" for k, v in values.items()]
+            lines += [
+                f"{k} = {_toml_value(v)}  # {COMMENTS.get(f'{section}.{k}', COMMENTS[k])}"
+                for k, v in values.items()
+            ]
     return "\n".join(lines) + "\n"
 
 
