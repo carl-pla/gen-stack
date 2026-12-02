@@ -1,8 +1,8 @@
 """MCP-Server (stdio) als dünne Hülle um dieselben Funktionen wie die CLI. Für Copilot in VS Code.
 
 Welche Tools es gibt, entscheidet die Policy beim Start: Gesperrtes wird gar nicht erst angeboten.
-Jeder Aufruf eines freigegebenen Tools prüft die aktuelle Policy erneut (entzogene Rechte wirken sofort,
-neue Rechte erst nach Neustart des Servers).
+Jeder Aufruf eines freigegebenen Tools prüft die aktuelle Policy erneut:
+Entzogene Rechte wirken sofort, neue Rechte erst nach Neustart des Servers.
 Start: `brain mcp` (Konfiguration in `.vscode/mcp.json`, erzeugt von `brain policy apply`).
 """
 
