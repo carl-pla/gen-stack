@@ -56,7 +56,10 @@ Version in `pyproject.toml` und `.claude-plugin/plugin.json` gemeinsam erhöhen.
 - Keine persönlichen Daten, Namen, Tenant- oder Client-IDs ins Repo.
 - Dateien in Cloud-Ordnern können Platzhalter sein. Lesefehler melden, nicht abstürzen.
 
-Alle Skills tragen `disable-model-invocation: true` (Test: `tests/test_skills.py`).
+Alle Skills tragen `disable-model-invocation: true` (Test: `tests/test_skills.py`). Quelle ist
+`src/brain/skills/<name>/SKILL.md`. `skills/` und `.github/skills/` werden per `scripts/sync_agents.py` erzeugt,
+nie von Hand bearbeiten. In den Quellen nur Konstrukte, die Claude Code und Copilot kennen: kein `$ARGUMENTS`, kein
+`allowed-tools`, keine `!`-Befehle. Befehle als `{{CMD}}name`.
 
 ## Pflege
 

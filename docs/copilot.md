@@ -12,6 +12,13 @@ gen-stack funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Co
 
 ## Einrichten
 
+**Geführt (empfohlen):** gen-stack klonen, den Ordner in VS Code öffnen und im Copilot-Chat (Agent-Modus) `/setup`
+eingeben. Der Skill liegt in `.github/skills/setup/` des Repos. Copilot installiert `brain`, legt den Vault an, fragt
+die Guardrails ab, schreibt `.vscode/mcp.json` und prüft alles mit `brain doctor`. Danach gibt `/intro` eine kurze
+Tour.
+
+**Von Hand:**
+
 1. `brain` installieren und `brain policy apply` ausführen (siehe README).
 2. Vault-Ordner in VS Code öffnen. In `.vscode/mcp.json` auf **Start** über dem Server `brain` klicken
    (oder Befehl „MCP: List Servers“).

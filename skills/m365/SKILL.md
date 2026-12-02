@@ -4,10 +4,11 @@ description: Liest Outlook-Mails und Teams-Chats/Kanäle über die brain-CLI (Mi
 disable-model-invocation: true
 argument-hint: "[Frage oder Filter, z. B. 'Mails von Anna diese Woche']"
 ---
+<!-- generiert aus src/brain/skills/m365/SKILL.md: dort bearbeiten, nicht hier -->
 
 # Outlook und Teams
 
-Auftrag: $ARGUMENTS
+Auftrag: der Text nach dem Befehl (falls vorhanden)
 
 ## Regeln
 - **Nur lesen.** Nie Mails senden, beantworten, verschieben oder in Teams posten. Das gibt es in gen-stack nicht,
