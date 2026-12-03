@@ -113,6 +113,90 @@ im Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
 Änderungen und Abrufen nach. Ähnliche Profilnamen oder Organisationskürzel belegen keine identischen Konten;
 Profile werden nicht automatisch zusammengeführt.
 
+### Lokale DevOps-Arbeitsübersicht
+
+Im lokalen gen-stack-Repository zunächst `uv sync --extra quellen`, dann ausschließlich die
+lokale CLI mit `uv run brain ...` verwenden (ein global installiertes `brain` kann älter sein).
+Voraussetzung ist die einmalig ausdrücklich eingerichtete DevOps-Quelle und das PAT im
+Betriebssystem-Schlüsselbund (`uv run brain secret set azdevops`, selbst im Terminal eingeben).
+Die Quellkonfiguration verwendet die bestehenden Flags, beispielsweise:
+
+```powershell
+uv run brain policy init --edit --quelle-an azdevops --devops-url "https://server.example/tfs" --devops-collection "<Collection>" --devops-projekt "<Projekt>" --devops-api-version "5.0"
+```
+
+Bei Neueinrichtung ohne vorhandene Policy stattdessen `--vault "<Vaultpfad>"` ohne `--edit`
+verwenden. Der Vault wird vom Dashboard nicht gelesen. Collection bei Cloud-Instanzen weglassen.
+Ohne explizit freigegebene Profile oder Abteilungen startet die Übersicht nicht:
+
+```powershell
+uv run brain policy init --edit --add-devops-person "<exakter Anzeigename>"
+uv run brain policy init --edit --add-devops-abteilung "<vollständiger Klammerwert A>" --add-devops-abteilung "<vollständiger Klammerwert B>"
+uv run brain devops profile
+uv run brain devops abteilungen
+uv run brain policy apply
+```
+
+`--devops-abteilung` ersetzt die Liste (wiederholbar); `--add-devops-abteilung` ergänzt sie;
+`--clear-devops-abteilungen` entfernt die Abteilungsfreigabe. Standard ist eine leere Liste:
+Ohne diese neue Freigabe bleibt ausschließlich der bisherige Profil-Scope erhalten.
+Abteilungen sind **vollständige Werte der letzten Klammer im AssignedTo-Anzeigenamen**, ohne Klammern.
+Ein generisches Beispiel: Freigabe `UNIT-A` akzeptiert `Beispiel (UNIT-A)`, nicht
+`Beispiel (Bereich UNIT-A)`, `Beispiel (UNIT-A2)` oder `Beispiel (UNIT-A) Zusatz`.
+Die lokale Nachprüfung normalisiert Unicode, Groß-/Kleinschreibung und Leerraum und verlangt
+Gleichheit des vollständigen Klammerwerts. WIQL `CONTAINS '(<Klammerwert>)'` dient nur der Vorauswahl;
+fremde Treffer werden lokal ausgeschlossen. Es gibt keine Namens-/Organisations- oder TM/IM-Aliasse.
+Alle aktuellen zugewiesenen Anzeigenamen der freigegebenen Abteilungen werden bei jedem Abruf
+neu berücksichtigt, nicht aus einer gespeicherten Accountliste. Die konkreten gewünschten
+Klammerwerte trägt der Benutzer ausschließlich lokal ein. Profile und Abteilungen werden vereinigt,
+Work Items nach ID dedupliziert. Historische Trefferzahlen werden nicht zugesichert.
+Bei 20.000 Query-Treffern oder ungültigen/unvollständigen Batch-Antworten scheitert der Abruf.
+Policy-Freigaben werden vor dem Abruf und bei jeder Anzeige geprüft.
+
+Mit `uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
+`--port 8766`. Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
+Link und Originalstatus, einschließlich geschlossener Items. Statusanzahlen beziehen sich auf
+die abgefragten Items; es gibt keine geschätzten Fortschrittsprozente. Abrufe verwenden das
+konfigurierte Projekt und den vorhandenen Keyring-Zugang. API-Serverlimits können einen Abruf
+scheitern lassen. Daten bleiben im Prozessspeicher, nicht als Datei; lokale Programme und
+Benutzer können den auf IPv4-Loopback gebundenen Dienst erreichen.
+
+**Der Befehl läuft dauerhaft als Server, nicht als beendender täglicher Collector.**
+Er aktualisiert beim Start und täglich um 08:00 lokaler Windows-Zeit. Ein fester Fälligkeitstermin
+bleibt über Wartezyklen erhalten: Nach Standby werden verpasste Aktualisierungen einmal
+nachgeholt, danach gilt der nächste 08:00-Termin. Die Browseransicht lädt alle fünf Minuten neu.
+Erwartete Abruffehler sperren die Anzeige und erzeugen eine allgemeine stderr-Meldung ohne
+Token, Exceptiontext oder API-Antwortinhalt. Der nächste automatische Abruf erfolgt am nächsten
+Tag; nach Behebung kann man den Dienst früher neu starten. Policy-Änderungen sperren gecachte
+Daten sofort beim nächsten Seitenaufruf. Ein Fehler beim ersten Abruf beendet den Start.
+
+**Optionale Windows-Automatisierung – selbst registrieren, noch nicht installiert/verifiziert:**
+Zuerst den manuellen Start samt Schlüsselbundzugriff im eigenen Benutzerkonto testen und mit
+Strg+C beenden. Dann in PowerShell, ohne Administratorrechte:
+
+```powershell
+$repo = (Get-Location).Path # im lokalen gen-stack-Repository ausführen
+$brain = (Resolve-Path (Join-Path $repo '.venv\Scripts\brain.exe')).Path
+$action = New-ScheduledTaskAction -Execute $brain -Argument 'devops dashboard'
+$trigger = New-ScheduledTaskTrigger -Daily -At '08:00'
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName 'Brain DevOps Dashboard' -Action $action -Trigger $trigger -Settings $settings -Principal $principal
+```
+
+Diese Aufgabe startet den **langlaufenden Server** täglich um 08:00; `StartWhenAvailable` holt
+verpasste Aufgabenstarts nach, `IgnoreNew` verhindert weitere Aufgabeninstanzen. Der laufende
+Server aktualisiert selbst. `Interactive` benötigt die Anmeldung desselben Benutzers, dessen
+Schlüsselbund und freigegebene Policy. Eine nur in der aktuellen Shell gesetzte `BRAIN_POLICY`
+wird nicht automatisch übernommen: vor Verwendung muss das Aufgabenkonto dieselbe ausdrücklich
+freigegebene Policy über seine Benutzerumgebung auflösen. Tokens gehören weder in Argumente
+noch in Dateien. Die Aufgabe öffnet keinen Browser. Ein manuell belegter Port oder ein initialer
+Abruffehler lässt den Aufgabenstart scheitern; Ergebnis in der Aufgabenplanung prüfen.
+Startfehler lösen höchstens drei Neustarts im Minutenabstand aus. Bestehende Aufgaben werden
+nicht per `-Force` überschrieben. Registrierung, Aufgabenstatus, Schlüsselbundzugriff und
+Wiederaufnahmeverhalten müssen vom Benutzer auf dem Zielrechner noch geprüft werden;
+bis dahin ist die Automatisierung ausstehend.
+
 ## Guardrails in einem Satz je Modus
 
 | Modus | Agent darf |

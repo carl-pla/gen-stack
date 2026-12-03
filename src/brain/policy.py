@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import sys
 import tomllib
+import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
@@ -29,7 +30,7 @@ M365_READ_COMMANDS = {
 # Wissensquellen (nur lesen): Name -> Felder im Policy-Abschnitt (außer aktiv/url)
 QUELLEN = {
     "gitlab": ("gruppen",),
-    "azdevops": ("collection", "projekt", "api_version", "personen"),
+    "azdevops": ("collection", "projekt", "api_version", "personen", "abteilungen"),
     "fluidtopics": ("sprache",),
 }
 QUELLE_NAMEN = {"gitlab": "GitLab", "azdevops": "Azure DevOps", "fluidtopics": "Fluid Topics"}
@@ -50,6 +51,10 @@ def config_dir() -> Path:
 def policy_path() -> Path:
     raw = os.environ.get(ENV_POLICY)
     return Path(raw).expanduser() if raw else config_dir() / POLICY_FILE
+
+
+def normalize_department(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", value).split()).casefold()
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,7 @@ class Quelle:
     projekt: str = ""  # azdevops
     api_version: str = "5.0"  # azdevops
     personen: tuple[str, ...] = ()  # azdevops: explizit erlaubte AssignedTo-Profile
+    abteilungen: tuple[str, ...] = ()  # azdevops: exakte letzte Klammer im Anzeigenamen
     sprache: str = ""  # fluidtopics, z. B. de-DE
 
 
@@ -96,6 +102,8 @@ class Policy:
         return MODES.index(self.modus)
 
     def allows(self, action: str) -> bool:
+        if action == "quelle_azdevops_abteilungen":
+            return self.allows("quelle_azdevops") and bool(self.azdevops.abteilungen)
         if action in WRITE_ACTIONS:
             return self.level() >= MODES.index(WRITE_ACTIONS[action])
         if action in ("m365_mail", "m365_teams"):
@@ -138,6 +146,8 @@ def explain(policy: Policy, action: str) -> str:
         "m365_mail": "Outlook-Mail ist nicht freigegeben ([m365] aktiv / mail = 'lesen')",
         "m365_teams": "Teams ist nicht freigegeben ([m365] aktiv / teams = 'lesen')",
         "m365_senden": "Senden in M365 ist nicht implementiert",
+        "quelle_azdevops_abteilungen": "Azure-DevOps-Abteilungen sind nicht freigegeben "
+        "([azdevops] abteilungen und aktive Quelle erforderlich)",
         **{
             f"quelle_{k}": f"{v} ist nicht freigegeben ([{k}] aktiv = true und url)"
             for k, v in QUELLE_NAMEN.items()
@@ -218,6 +228,15 @@ def _quelle(raw: dict, name: str) -> Quelle:
         raise BrainError(f"policy.toml: {name}.personen darf keine leeren Namen enthalten", 2)
     if len({p.casefold() for p in personen}) != len(personen):
         raise BrainError(f"policy.toml: {name}.personen enthält doppelte Namen", 2)
+    abteilungen = []
+    for value in _expect(raw.get("abteilungen", []), list, f"{name}.abteilungen"):
+        value = str(_expect(value, str, f"{name}.abteilungen[]"))
+        clean = " ".join(unicodedata.normalize("NFC", value).split())
+        if not clean or any(char in clean for char in "()"):
+            raise BrainError(f"policy.toml: {name}.abteilungen: leere Werte/Klammern verboten", 2)
+        abteilungen.append(clean)
+    if len({normalize_department(value) for value in abteilungen}) != len(abteilungen):
+        raise BrainError(f"policy.toml: {name}.abteilungen enthält doppelte Werte", 2)
     return Quelle(
         aktiv=bool(_expect(raw.get("aktiv", False), bool, f"{name}.aktiv")),
         url=url,
@@ -226,6 +245,7 @@ def _quelle(raw: dict, name: str) -> Quelle:
         projekt=str(_expect(raw.get("projekt", ""), str, f"{name}.projekt")),
         api_version=str(_expect(raw.get("api_version", "5.0"), str, f"{name}.api_version")),
         personen=tuple(personen),
+        abteilungen=tuple(abteilungen),
         sprache=str(_expect(raw.get("sprache", ""), str, f"{name}.sprache")),
     )
 
@@ -326,6 +346,9 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
 
     for name, cli in QUELLE_CLI.items():  # Quellen: nur lesende Befehle
         (allow if policy.allows(f"quelle_{name}") else deny).append(f"Bash(brain {cli}:*)")
+    (allow if policy.allows("quelle_azdevops_abteilungen") else deny).append(
+        "Bash(brain devops abteilungen:*)"
+    )
     allow.append("Bash(brain doctor:*)")
     allow.append("Bash(brain secret status:*)")
     deny.append("Bash(brain secret set:*)")  # Tokens tippt der User selbst
@@ -398,5 +421,8 @@ def rights_markdown(policy: Policy) -> str:
             f"- {yes if policy.allows(f'quelle_{k}') else no} {v} lesen (`brain {QUELLE_CLI[k]}`)"
             for k, v in QUELLE_NAMEN.items()
         ],
+        f"- {yes if policy.allows('quelle_azdevops_abteilungen') else no} "
+        "Azure-DevOps-Abteilungsscope: ausschließlich explizit lokal freigegebene "
+        "vollständige letzte Klammerwerte (keine Aliasse)",
     ]
     return "\n".join(lines)

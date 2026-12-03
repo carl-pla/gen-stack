@@ -31,6 +31,19 @@ def _devops_profile() -> list[str]:
     return list(policy.azdevops.personen)
 
 
+def _devops_abteilungen() -> list[str]:
+    policy = pol.load()
+    policy.require("quelle_azdevops_abteilungen")
+    return list(policy.azdevops.abteilungen)
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    from brain.devops_dashboard import serve
+
+    serve(args.port)
+    return 0
+
+
 def add_parsers(sub) -> None:
     # gitlab
     p = sub.add_parser("gitlab", help="GitLab lesen: Projekte, Issues, MRs, Dateien, Suche")
@@ -88,6 +101,12 @@ def add_parsers(sub) -> None:
     d.add_parser("profile", help="lokal freigegebene AssignedTo-Profile anzeigen").set_defaults(
         func=lambda a: _out(_devops_profile())
     )
+    d.add_parser(
+        "abteilungen", help="freigegebene vollständige Abteilungsklammerwerte"
+    ).set_defaults(func=lambda a: _out(_devops_abteilungen()))
+    p = d.add_parser("dashboard", help="lokales Work-Item-Dashboard starten")
+    p.add_argument("--port", type=int, default=8765, help="lokaler TCP-Port (Standard: 8765)")
+    p.set_defaults(func=_dashboard)
     p = d.add_parser("personen", help="Personen aus Projekt-Teams suchen (begrenzt)")
     p.add_argument("suche", nargs="?", default="", help="Teil des Namens oder der Org-Einheit")
     p.add_argument("--limit", type=int, default=20, help="maximale Trefferzahl (höchstens 50)")
@@ -141,6 +160,18 @@ def add_policy_flags(p: argparse.ArgumentParser) -> None:
         action="store_true",
         help="alle lokal freigegebenen Azure-DevOps-Profile entfernen",
     )
+    departments = p.add_mutually_exclusive_group()
+    departments.add_argument(
+        "--devops-abteilung",
+        action="append",
+        help="vollständiger letzter Klammerwert ohne Klammern (wiederholbar, ersetzt Liste)",
+    )
+    departments.add_argument(
+        "--add-devops-abteilung",
+        action="append",
+        help="Abteilung zur expliziten Freigabeliste hinzufügen (wiederholbar)",
+    )
+    departments.add_argument("--clear-devops-abteilungen", action="store_true")
     p.add_argument("--ft-url")
     p.add_argument("--ft-sprache")
 
@@ -159,6 +190,7 @@ def apply_policy_flags(data: dict, args: argparse.Namespace) -> None:
         ("azdevops", "projekt"): args.devops_projekt,
         ("azdevops", "api_version"): args.devops_api_version,
         ("azdevops", "personen"): args.devops_person,
+        ("azdevops", "abteilungen"): args.devops_abteilung,
         ("fluidtopics", "url"): args.ft_url,
         ("fluidtopics", "sprache"): args.ft_sprache,
     }
@@ -176,6 +208,16 @@ def apply_policy_flags(data: dict, args: argparse.Namespace) -> None:
         data["azdevops"]["personen"] = existing
     if args.clear_devops_personen:
         data["azdevops"]["personen"] = []
+    if args.add_devops_abteilung:
+        existing = list(data["azdevops"].get("abteilungen", []))
+        seen = {pol.normalize_department(value) for value in existing}
+        for value in args.add_devops_abteilung:
+            if pol.normalize_department(value) not in seen:
+                existing.append(value)
+                seen.add(pol.normalize_department(value))
+        data["azdevops"]["abteilungen"] = existing
+    if args.clear_devops_abteilungen:
+        data["azdevops"]["abteilungen"] = []
     for name in args.quelle_an:
         data[name]["aktiv"] = True
     for name in args.quelle_aus:

@@ -2,7 +2,7 @@
 
 „Eigene“ heißt: dem Besitzer des Tokens zugewiesen (`@Me` in WIQL,
 Identität über `_apis/connectionData`).
-Es gibt keine Personenliste und kein Profil, das man pflegen oder committen müsste.
+Weitere Personen müssen lokal als Profile in der Policy freigegeben sein.
 Token: `brain secret set azdevops` (PAT mit „Work Items: Read“).
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import re
 import urllib.parse
+from collections.abc import Callable
 
 from brain import policy as pol
 from brain.m365.render import html_to_text
@@ -28,6 +29,19 @@ TEXTFELDER = {
 GESCHLOSSEN = ("Closed", "Done", "Removed")
 BATCH = 200
 MAX_PERSONEN = 50
+DASHBOARD_FIELDS = ("System.Id", "System.Title", "System.State", "System.AssignedTo")
+DASHBOARD_LIMIT = 20000
+
+
+def department_of(display_name: str) -> str:
+    match = re.search(r"\(([^()]*)\)\s*$", display_name)
+    return pol.normalize_department(match[1]) if match else ""
+
+
+def matches_department(display_name: str, department: str) -> bool:
+    value = department_of(display_name)
+    normalized = pol.normalize_department(department)
+    return bool(value) and value == normalized
 
 
 def wiql_str(value: str) -> str:
@@ -106,20 +120,7 @@ class AzDevOps:
         status: list[str] | None = None,
     ) -> list[dict]:
         """Work Items des Token-Besitzers (oder von `person`, Anzeigename wie in Azure DevOps)."""
-        if person:
-            configured = next(
-                (p for p in self.cfg.personen if p.casefold() == person.strip().casefold()), None
-            )
-            if configured is None:
-                raise BrainError(
-                    "Azure-DevOps-Profil nicht lokal freigegeben. Erst `brain devops profile` "
-                    "prüfen oder es mit `brain policy init --edit --add-devops-person "
-                    '"<Anzeigename>"` freigeben.',
-                    2,
-                )
-            who = wiql_str(configured)
-        else:
-            who = "@Me"
+        who = self._profile_literal(person) if person else "@Me"
         limit = max(1, min(limit, 100))
         where = [f"[System.TeamProject] = {wiql_str(self.cfg.projekt)}",
                  f"[System.AssignedTo] = {who}"]  # fmt: skip
@@ -135,6 +136,129 @@ class AzDevOps:
                              self._v(**{"$top": max(1, min(limit, 1000))}))  # fmt: skip
         ids = [w["id"] for w in res.get("workItems", [])][: max(1, limit)]
         return [self._summary(w) for w in self._batch(ids)]
+
+    def _profile_literal(self, person: str) -> str:
+        configured = next(
+            (p for p in self.cfg.personen if p.casefold() == person.strip().casefold()), None
+        )
+        if configured is None:
+            raise BrainError("Azure-DevOps-Profil nicht lokal freigegeben.", 2)
+        return wiql_str(configured)
+
+    def profil_uebersicht(self, person: str) -> list[dict]:
+        """Alle Work Items eines freigegebenen Profils, einschließlich geschlossener."""
+        who = self._profile_literal(person)
+        name = next(p for p in self.cfg.personen if p.casefold() == person.strip().casefold())
+        return self._overview_query(
+            f"[System.AssignedTo] = {who}", lambda assigned: assigned == name
+        )
+
+    def abteilungs_uebersicht(self, department: str, policy: pol.Policy) -> list[dict]:
+        """Nur explizit freigegebene vollständige Werte der letzten Klammer."""
+        policy.require("quelle_azdevops_abteilungen")
+        if policy.azdevops != self.cfg:
+            raise BrainError(
+                "Azure-DevOps-Client stimmt nicht mit freigegebener Policy überein.", 2
+            )
+        normalized = pol.normalize_department(department)
+        configured = next(
+            (
+                value
+                for value in self.cfg.abteilungen
+                if pol.normalize_department(value) == normalized
+            ),
+            None,
+        )
+        if configured is None:
+            raise BrainError("Azure-DevOps-Abteilung nicht lokal freigegeben.", 2)
+        return self._overview_query(
+            f"[System.AssignedTo] CONTAINS {wiql_str('(' + configured + ')')}",
+            lambda assigned: matches_department(assigned, normalized),
+            filter_scope=True,
+        )
+
+    def _overview_query(
+        self, predicate: str, allowed: Callable[[str], bool], *, filter_scope: bool = False
+    ) -> list[dict]:
+        try:
+            return self._overview_items(predicate, allowed, filter_scope=filter_scope)
+        except (BrainError, OSError, ValueError, TypeError, KeyError, AttributeError):
+            raise BrainError(
+                "Azure-DevOps-Dashboard: Abruf fehlgeschlagen oder Antwort unvollständig. "
+                "Verbindung, Berechtigungen und freigegebenen Scope lokal prüfen."
+            ) from None
+
+    def _overview_items(
+        self, predicate: str, allowed: Callable[[str], bool], *, filter_scope: bool
+    ) -> list[dict]:
+        query = (
+            "SELECT [System.Id] FROM WorkItems WHERE "
+            f"[System.TeamProject] = {wiql_str(self.cfg.projekt)} AND "
+            f"{predicate} ORDER BY [System.ChangedDate] DESC"
+        )
+        res = self.http.post(
+            f"{self.project}/_apis/wit/wiql",
+            {"query": query},
+            self._v(**{"$top": DASHBOARD_LIMIT}),
+        )
+        if not isinstance(res, dict) or not isinstance(res.get("workItems"), list):
+            raise BrainError("Ungültige Query-Antwort.")
+        ids = [w["id"] for w in res["workItems"]]
+        if len(ids) >= DASHBOARD_LIMIT:
+            raise BrainError("Query-Limit erreicht; Vollständigkeit nicht belegt.")
+        if any(type(item_id) is not int or item_id <= 0 for item_id in ids):
+            raise BrainError("Ungültige Work-Item-ID.")
+        if len(set(ids)) != len(ids):
+            raise BrainError("Doppelte Query-IDs.")
+        items = []
+        for offset in range(0, len(ids), BATCH):
+            chunk = ids[offset : offset + BATCH]
+            res = self.http.get(
+                "_apis/wit/workitems",
+                self._v(ids=",".join(map(str, chunk)), fields=",".join(DASHBOARD_FIELDS)),
+            )
+            if not isinstance(res, dict) or not isinstance(res.get("value"), list):
+                raise BrainError("Ungültige Batch-Antwort.")
+            batch = res["value"]
+            returned = [w["id"] for w in batch]
+            if any(type(item_id) is not int or item_id <= 0 for item_id in returned):
+                raise BrainError("Ungültige Batch-ID.")
+            if len(returned) != len(chunk) or set(returned) != set(chunk):
+                raise BrainError("Batch unvollständig oder doppelt.")
+            for item in batch:
+                fields = item.get("fields")
+                if not isinstance(fields, dict):
+                    raise BrainError("Work-Item-Felder fehlen.")
+                for key in ("System.Title", "System.State"):
+                    value = fields.get(key)
+                    if not isinstance(value, str) or not value.strip():
+                        raise BrainError("Work-Item-Pflichtfeld fehlt.")
+                assigned = fields.get("System.AssignedTo")
+                if isinstance(assigned, dict):
+                    assigned = assigned.get("displayName")
+                if not isinstance(assigned, str) or not assigned.strip():
+                    raise BrainError("AssignedTo-Anzeigename fehlt.")
+                if not allowed(assigned) and not filter_scope:
+                    raise BrainError("Zugewiesener Anzeigename stimmt nicht mit Profil überein.")
+            items.extend(batch)
+        order = {item_id: index for index, item_id in enumerate(ids)}
+        items.sort(key=lambda item: order[item["id"]])
+        summaries = []
+        for item in items:
+            fields = item["fields"]
+            assigned = fields["System.AssignedTo"]
+            name = assigned["displayName"] if isinstance(assigned, dict) else assigned
+            if allowed(name):
+                summaries.append(
+                    {
+                        "id": item["id"],
+                        "titel": fields["System.Title"],
+                        "status": fields["System.State"],
+                        "zugewiesen": name,
+                        "url": self.web_url(item["id"]),
+                    }
+                )
+        return summaries
 
     def _batch(self, ids: list[int]) -> list[dict]:
         out: list[dict] = []

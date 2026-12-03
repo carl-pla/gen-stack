@@ -201,6 +201,16 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
         out.update(devops_profile=devops_profile, devops_personen=devops_personen,
                    devops_meine=devops_meine, devops_item=devops_item)  # fmt: skip
 
+    if policy.allows("quelle_azdevops_abteilungen"):
+
+        def devops_abteilungen():
+            """Explizit freigegebene vollständige letzte Klammerwerte; keine Aliasse."""
+            current = pol.load()
+            current.require("quelle_azdevops_abteilungen")
+            return list(current.azdevops.abteilungen)
+
+        out["devops_abteilungen"] = devops_abteilungen
+
     if policy.allows("quelle_fluidtopics"):
 
         def ft_suche(begriff: str, sprache: str = "", limit: int = 10):
