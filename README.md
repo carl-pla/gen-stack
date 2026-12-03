@@ -66,6 +66,11 @@ code gen-stack
 Danach zeigt `/intro` dein 2brain in fünf Minuten, und `/hilfe` listet alle Befehle. Für die tägliche Arbeit öffnest
 du den **Vault-Ordner** in VS Code.
 
+Mit `/update` im gen-stack-Repo bzw. `/gen-stack:update` im Plugin kannst du später die Installation und
+ihre Quelle prüfen und ein Update nach Bestätigung durchführen. Plugin, CLI und MCP-Server sind getrennte
+Komponenten; ein Plugin-Update oder MCP-Neustart kann einen manuellen Schritt erfordern. Der Skill ändert
+weder deinen Vault noch deine persönliche Policy.
+
 ### Mit Claude Code
 
 ```text

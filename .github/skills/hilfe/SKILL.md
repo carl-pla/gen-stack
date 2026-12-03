@@ -15,6 +15,7 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
 
   Befehle im Chat
   setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
+  update                gen-stack und brain nach Bestätigung aktualisieren
   quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
   slidev [ordner]       Slidev-Präsentation in separatem Ordner aus 2brain-Notizen erstellen
   intro                 Kurze Tour durch dein 2brain

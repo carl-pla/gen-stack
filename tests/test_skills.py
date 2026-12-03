@@ -39,6 +39,15 @@ def test_setup_intro_hilfe_exist_for_copilot():
     assert {"setup", "intro", "hilfe"} <= names
 
 
+def test_update_skill_is_available_for_both_clients():
+    skill = next(s for s in SOURCES if s.name == "update")
+    assert set(skill.ziele) == {"plugin", "repo"}
+    assert "/gen-stack:setup" in skillgen.render(skill, "plugin")
+    assert "/setup" in skillgen.render(skill, "repo")
+    assert "git pull --ff-only" in skill.text
+    assert "ausdrückliche Bestätigung" in skill.text
+
+
 def test_commands_rendered_per_client():
     setup = next(s for s in SOURCES if s.name == "setup")
     assert "/gen-stack:intro" in skillgen.render(setup, "plugin")
