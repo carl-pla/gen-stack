@@ -1,6 +1,6 @@
 [project]
 name = "gen-stack"
-version = "0.9.1"
+version = "0.9.2"
 description = "2brain-Vault für Agents: brain-CLI mit Guardrails (Policy), Setup, Outlook/Teams über Graph, MCP"
 readme = "README.md"
 license = "Apache-2.0"

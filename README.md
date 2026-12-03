@@ -109,6 +109,9 @@ Einrichten mit `/setup quellen`, gezielt in `00_Inbox/` importieren mit `/quelle
 und `Dashboard Quellen.md` in der Vault-Vorlage). Für Präsentationen außerhalb des Vaults gibt es `/slidev` und
 `brain setup slidev <ordner>`. Zugangs-Tokens tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen
 im Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
+`/quellen-import` begleitet bei Bedarf auch die persönliche Einrichtung jeder gewählten Quelle und fragt vor
+Änderungen und Abrufen nach. Ähnliche Profilnamen oder Organisationskürzel belegen keine identischen Konten;
+Profile werden nicht automatisch zusammengeführt.
 
 ## Guardrails in einem Satz je Modus
 

@@ -48,6 +48,19 @@ def test_update_skill_is_available_for_both_clients():
     assert "ausdrückliche Bestätigung" in skill.text
 
 
+def test_quellen_import_guides_personal_setup_safely():
+    skill = next(s for s in SOURCES if s.name == "quellen-import")
+    assert set(skill.ziele) == {"plugin", "repo"}
+    for source in ("gitlab", "azdevops", "fluidtopics"):
+        assert f"brain secret set {source}" in skill.text
+    assert "brain policy init --edit" in skill.text
+    assert "gesondert bestätigen" in skill.text
+    assert "beweisen keine gleiche Identität" in skill.text
+    assert "stabiler Work-Item-IDs" in skill.text
+    assert "/gen-stack:setup" in skillgen.render(skill, "plugin")
+    assert "/setup" in skillgen.render(skill, "repo")
+
+
 def test_commands_rendered_per_client():
     setup = next(s for s in SOURCES if s.name == "setup")
     assert "/gen-stack:intro" in skillgen.render(setup, "plugin")
