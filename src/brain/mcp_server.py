@@ -57,7 +57,31 @@ def tools(policy: pol.Policy) -> dict[str, Callable]:
             root = vault.vault_root()
             return {"path": vault.rel(root, inbox.add(root, text, title=title))}
 
+        def inbox_add_quelle(
+            quelle: str,
+            quelle_id: str,
+            url: str,
+            kategorie: str,
+            text: str,
+            title: str | None = None,
+        ):
+            """Einzelnes Quellenobjekt (azdevops|gitlab|fluidtopics) mit Metadaten und
+            Dublettenprüfung in 00_Inbox/ speichern. Erst nach Vorschau und Nutzerbestätigung
+            aufrufen."""
+            root = vault.vault_root()
+            path, duplicate = inbox.add_source(
+                root,
+                quelle=quelle,
+                quelle_id=quelle_id,
+                url=url,
+                kategorie=kategorie,
+                text=text,
+                title=title,
+            )
+            return {"path": vault.rel(root, path), "duplicate": duplicate}
+
         out["inbox_add"] = inbox_add
+        out["inbox_add_quelle"] = inbox_add_quelle
 
     days = policy.m365.max_tage
     if policy.allows("m365_mail"):
@@ -147,17 +171,35 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
 
     if policy.allows("quelle_azdevops"):
 
-        def devops_meine(offen: bool = True, typen: list[str] | None = None, limit: int = 50,
-                         person: str = ""):  # fmt: skip
-            """Eigene Work Items (dem Token-Besitzer zugewiesen), neueste zuerst. typen z. B.
-            ['Bug', 'Task']; person = Anzeigename, um die Items einer anderen Person zu sehen."""
-            return _q("azdevops").meine(offen, typen, limit, person)
+        def devops_profile():
+            """Lokal freigegebene AssignedTo-Profile (keine TFS-Benutzerliste)."""
+            current = pol.load()
+            current.require("quelle_azdevops")
+            return list(current.azdevops.personen)
+
+        def devops_personen(suche: str = "", limit: int = 20):
+            """Begrenzte Personenliste aus den Teams des konfigurierten TFS-Projekts.
+            Liefert exakte AssignedTo-Anzeigenamen zur Auswahl; höchstens 50 Treffer."""
+            return _q("azdevops").personen_suchen(suche, limit)
+
+        def devops_meine(
+            offen: bool = True,
+            typen: list[str] | None = None,
+            limit: int = 3,
+            person: str = "",
+            status: list[str] | None = None,
+        ):
+            """Work Items des Token-Besitzers oder eines lokal freigegebenen AssignedTo-Profils.
+            Andere Profile nur nach expliziter Benennung und Nutzerbestätigung abfragen. typen z. B.
+            ['Bug', 'Task', 'Feature'], status z. B. ['Active', 'New', 'Resolved']; max. 100."""
+            return _q("azdevops").meine(offen, typen, limit, person, status)
 
         def devops_item(id: int, verlauf: int = 15):
             """Ein Work Item als Text: Beschreibung, Reproduktion, Akzeptanzkriterien, Verlauf."""
             return _q("azdevops").item(id, verlauf)
 
-        out.update(devops_meine=devops_meine, devops_item=devops_item)
+        out.update(devops_profile=devops_profile, devops_personen=devops_personen,
+                   devops_meine=devops_meine, devops_item=devops_item)  # fmt: skip
 
     if policy.allows("quelle_fluidtopics"):
 

@@ -29,7 +29,7 @@ M365_READ_COMMANDS = {
 # Wissensquellen (nur lesen): Name -> Felder im Policy-Abschnitt (außer aktiv/url)
 QUELLEN = {
     "gitlab": ("gruppen",),
-    "azdevops": ("collection", "projekt", "api_version"),
+    "azdevops": ("collection", "projekt", "api_version", "personen"),
     "fluidtopics": ("sprache",),
 }
 QUELLE_NAMEN = {"gitlab": "GitLab", "azdevops": "Azure DevOps", "fluidtopics": "Fluid Topics"}
@@ -73,6 +73,7 @@ class Quelle:
     collection: str = ""  # azdevops (Server/TFS), bei dev.azure.com leer
     projekt: str = ""  # azdevops
     api_version: str = "5.0"  # azdevops
+    personen: tuple[str, ...] = ()  # azdevops: explizit erlaubte AssignedTo-Profile
     sprache: str = ""  # fluidtopics, z. B. de-DE
 
 
@@ -211,6 +212,12 @@ def _quelle(raw: dict, name: str) -> Quelle:
     if url and not url.startswith("https://"):
         raise BrainError(f"policy.toml: {name}.url muss mit https:// beginnen", 2)
     gruppen = [str(g) for g in _expect(raw.get("gruppen", []), list, f"{name}.gruppen")]
+    personen = [str(p).strip() for p in _expect(raw.get("personen", []), list,
+                                               f"{name}.personen")]  # fmt: skip
+    if any(not p for p in personen):
+        raise BrainError(f"policy.toml: {name}.personen darf keine leeren Namen enthalten", 2)
+    if len({p.casefold() for p in personen}) != len(personen):
+        raise BrainError(f"policy.toml: {name}.personen enthält doppelte Namen", 2)
     return Quelle(
         aktiv=bool(_expect(raw.get("aktiv", False), bool, f"{name}.aktiv")),
         url=url,
@@ -218,6 +225,7 @@ def _quelle(raw: dict, name: str) -> Quelle:
         collection=str(_expect(raw.get("collection", ""), str, f"{name}.collection")),
         projekt=str(_expect(raw.get("projekt", ""), str, f"{name}.projekt")),
         api_version=str(_expect(raw.get("api_version", "5.0"), str, f"{name}.api_version")),
+        personen=tuple(personen),
         sprache=str(_expect(raw.get("sprache", ""), str, f"{name}.sprache")),
     )
 
@@ -300,6 +308,7 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
     write_rule = ask if policy.rueckfrage else allow
 
     (allow if policy.allows("inbox") else deny).append("Bash(brain inbox add:*)")
+    (allow if policy.allows("inbox") else deny).append("Bash(brain inbox import-quelle:*)")
     for cmd in ("move", "set"):
         (write_rule if policy.allows("einsortieren") else deny).append(f"Bash(brain {cmd}:*)")
 

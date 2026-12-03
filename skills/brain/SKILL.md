@@ -18,6 +18,7 @@ durchsuchen und nie mit Write oder Edit ändern. Der Pfad kommt aus `BRAIN_PATH`
 | Notiz lesen | `brain read "<Dateiname ohne .md>"` oder `brain read "<ordner/datei>"` |
 | Nur Metadaten | `brain read "<name>" --frontmatter` |
 | Zusammenhänge | `brain related "<name>"` (up, related, Links, Backlinks) |
+| Azure-DevOps-Profile | `brain devops profile` (nur lokal freigegebene AssignedTo-Profile) |
 | Einsortieren (Trockenlauf) | `brain move "<inbox-notiz>" "<zielordner>"` |
 | Frontmatter ergänzen (Trockenlauf) | `brain set "<notiz>" type=wissen up="[[MOC X]]" tags="a, b"` |
 | In Inbox legen | `brain inbox add --title "<Titel>" "<Text>"` oder Text per stdin (Heredoc) |
@@ -33,6 +34,12 @@ Exit 2 heißt Bedienfehler (z. B. `BRAIN_PATH` fehlt).
 3. **Zusammenhänge** über `related` und die Wikilinks erschließen, nicht über Volltextsuche.
 4. **Antworten mit Quelle:** die Notiz als `[[Dateiname]]` nennen, damit der User sie in Obsidian findet.
 5. **Nichts gefunden:** sagen, dass der Vault dazu nichts enthält. Nichts erfinden.
+6. **Azure DevOps:** Eigene Items zuerst mit `brain devops meine` (Standardlimit 3) prüfen. Für Items anderer Personen
+   nur ein ausdrücklich genanntes und lokal freigegebenes Profil als `--person "<Anzeigename>"` verwenden;
+   vorher Person, Typ/Status-Filter und Limit nennen und Bestätigung abwarten. Nie TFS-Benutzerlisten oder
+   Work Items breit enumerieren. Das Profil filtert `AssignedTo`, übernimmt nicht die Identität/Rechte der Person.
+   Die Azure-DevOps-Server-Verbindung authentifiziert sich mit dem PAT des Users; Entra-OAuth gilt nicht für
+   Azure DevOps Server/TFS.
 
 ## Rechte
 

@@ -9,6 +9,7 @@ Token: `brain secret set azdevops` (PAT mit „Work Items: Read“).
 from __future__ import annotations
 
 import base64
+import re
 import urllib.parse
 
 from brain import policy as pol
@@ -26,6 +27,7 @@ TEXTFELDER = {
 }
 GESCHLOSSEN = ("Closed", "Done", "Removed")
 BATCH = 200
+MAX_PERSONEN = 50
 
 
 def wiql_str(value: str) -> str:
@@ -37,6 +39,11 @@ def _person(value: object) -> str:
     if isinstance(value, dict):
         return str(value.get("displayName") or value.get("uniqueName") or "")
     return str(value or "").split("<")[0].strip()
+
+
+def _org_unit(display_name: str) -> str:
+    matches = re.findall(r"\(([^()]*)\)", display_name)
+    return max((m.strip() for m in matches), key=len, default="")
 
 
 class AzDevOps:
@@ -61,13 +68,64 @@ class AzDevOps:
         user = data.get("authenticatedUser") or {}
         return {"name": user.get("providerDisplayName") or user.get("customDisplayName")}
 
-    def meine(self, offen: bool = True, typen: list[str] | None = None, limit: int = 50,
-              person: str = "") -> list[dict]:  # fmt: skip
+    def personen_suchen(self, suche: str = "", limit: int = 20) -> list[dict]:
+        """Begrenzte Personenliste aus den Teams des konfigurierten Projekts."""
+        limit = max(1, min(limit, MAX_PERSONEN))
+        needle = suche.strip().casefold()
+        teams_res = self.http.get(f"_apis/projects/{self.project}/teams", self._v())
+        seen: dict[str, dict] = {}
+        for team in teams_res.get("value", []):
+            team_id = team.get("id")
+            if not team_id:
+                continue
+            members_res = self.http.get(
+                f"_apis/projects/{self.project}/teams/{urllib.parse.quote(str(team_id))}/members",
+                self._v(),
+            )
+            for entry in members_res.get("value", []):
+                identity = entry.get("identity") or entry
+                name = str(
+                    identity.get("displayName") or identity.get("providerDisplayName") or ""
+                ).strip()
+                if not name:
+                    continue
+                org = _org_unit(name)
+                if needle and needle not in name.casefold() and needle not in org.casefold():
+                    continue
+                key = name.casefold()
+                if key not in seen:
+                    seen[key] = {"name": name, "org": org}
+        return sorted(seen.values(), key=lambda x: x["name"].casefold())[:limit]
+
+    def meine(
+        self,
+        offen: bool = True,
+        typen: list[str] | None = None,
+        limit: int = 50,
+        person: str = "",
+        status: list[str] | None = None,
+    ) -> list[dict]:
         """Work Items des Token-Besitzers (oder von `person`, Anzeigename wie in Azure DevOps)."""
-        who = wiql_str(person) if person else "@Me"
+        if person:
+            configured = next(
+                (p for p in self.cfg.personen if p.casefold() == person.strip().casefold()), None
+            )
+            if configured is None:
+                raise BrainError(
+                    "Azure-DevOps-Profil nicht lokal freigegeben. Erst `brain devops profile` "
+                    "prüfen oder es mit `brain policy init --edit --add-devops-person "
+                    '"<Anzeigename>"` freigeben.',
+                    2,
+                )
+            who = wiql_str(configured)
+        else:
+            who = "@Me"
+        limit = max(1, min(limit, 100))
         where = [f"[System.TeamProject] = {wiql_str(self.cfg.projekt)}",
                  f"[System.AssignedTo] = {who}"]  # fmt: skip
-        if offen:
+        if status:
+            where.append(f"[System.State] IN ({', '.join(map(wiql_str, status))})")
+        elif offen:
             where.append(f"[System.State] NOT IN ({', '.join(map(wiql_str, GESCHLOSSEN))})")
         if typen:
             where.append(f"[System.WorkItemType] IN ({', '.join(map(wiql_str, typen))})")

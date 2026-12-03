@@ -38,13 +38,17 @@ FT = pol.Quelle(aktiv=True, url="https://docs.example", sprache="de-DE")
 # --- Policy -------------------------------------------------------------------------------
 def test_policy_roundtrip_and_validation(tmp_path):
     p = pol.from_dict({"gitlab": {"aktiv": True, "url": "https://git.example/", "gruppen": ["a"]},
-                       "azdevops": {"url": "https://tfs.example", "projekt": "P"}})  # fmt: skip
+                       "azdevops": {"url": "https://tfs.example", "projekt": "P",
+                                    "personen": ["Muster, Erika", "Max Mustermann"]}})  # fmt: skip
     assert p.gitlab.url == "https://git.example" and p.allows("quelle_gitlab")
     assert not p.allows("quelle_azdevops")  # nicht aktiv
     again = pol.from_dict(tomllib.loads(setup.dump_toml(p)))
     assert again.gitlab == p.gitlab and again.azdevops == p.azdevops
+    assert again.azdevops.personen == ("Muster, Erika", "Max Mustermann")
     with pytest.raises(BrainError, match="https"):
         pol.from_dict({"gitlab": {"url": "http://unsicher"}})
+    with pytest.raises(BrainError, match="doppelte Namen"):
+        pol.from_dict({"azdevops": {"personen": ["Name", "name"]}})
 
 
 def test_claude_rights_follow_quellen():
@@ -66,6 +70,18 @@ def test_policy_init_flags(tmp_path, monkeypatch, capsys):
     p = pol.load()
     assert p.allows("quelle_azdevops") and p.azdevops.url == "https://tfs.example/tfs"
     assert p.azdevops.projekt == "TIA Portal"
+    assert cli.main(["policy", "init", "--edit", "--devops-person", "Muster, Erika",
+                     "--devops-person", "Max Mustermann"]) == 0  # fmt: skip
+    assert pol.load().azdevops.personen == ("Muster, Erika", "Max Mustermann")
+    assert cli.main(["policy", "init", "--edit", "--add-devops-person", "Muster, Erika",
+                     "--add-devops-person", "Beispiel, Alex (ORG 1)"]) == 0  # fmt: skip
+    assert pol.load().azdevops.personen == (
+        "Muster, Erika",
+        "Max Mustermann",
+        "Beispiel, Alex (ORG 1)",
+    )
+    assert cli.main(["policy", "init", "--edit", "--clear-devops-personen"]) == 0
+    assert pol.load().azdevops.personen == ()
 
 
 # --- GitLab -------------------------------------------------------------------------------
@@ -111,9 +127,75 @@ def test_devops_meine_uses_me_and_keeps_order():
     assert fake.calls[0][2]["Authorization"].startswith("Basic ")
 
 
+def test_devops_other_profile_requires_allowlist_and_is_case_insensitive():
+    fake = Fake({("POST", "/_apis/wit/wiql"): {"workItems": []}})
+    ado = AzDevOps(ADO, token="pat", transport=fake)
+    with pytest.raises(BrainError, match="nicht lokal freigegeben"):
+        ado.meine(person="Muster, Erika")
+    assert fake.calls == []
+
+    cfg = pol.Quelle(
+        aktiv=True,
+        url="https://tfs.example/tfs",
+        collection="TIA",
+        projekt="TIA Portal",
+        personen=("Muster, Erika",),
+    )
+    ado = AzDevOps(cfg, token="pat", transport=fake)
+    ado.meine(
+        person=" muster, erika ",
+        offen=False,
+        limit=500,
+        typen=["Bug", "Task", "Feature"],
+        status=["Active", "Resolved"],
+    )
+    query = fake.calls[0][3]["query"]
+    assert "'Muster, Erika'" in query
+    assert "[System.State] IN ('Active', 'Resolved')" in query
+    assert "'Feature'" in query
+    assert "%24top=100" in fake.calls[0][1]
+
+
+def test_devops_personen_suchen_deduplicates_filters_and_caps():
+    fake = Fake(
+        {
+            ("GET", "/_apis/projects/TIA%20Portal/teams?"): {"value": [{"id": "t1"}, {"id": "t2"}]},
+            ("GET", "/teams/t1/members"): {
+                "value": [
+                    {"identity": {"displayName": "Muster, Erika (ORG A)"}},
+                    {"identity": {"displayName": "Beispiel, Alex (ORG B)"}},
+                ]
+            },
+            ("GET", "/teams/t2/members"): {
+                "value": [
+                    {"identity": {"displayName": "muster, erika (org a)"}},
+                    {"identity": {"displayName": "Zeta, Kim (ORG A)"}},
+                ]
+            },
+        }
+    )
+    ado = AzDevOps(ADO, token="pat", transport=fake)
+    all_people = ado.personen_suchen()
+    assert [p["name"] for p in all_people] == [
+        "Beispiel, Alex (ORG B)",
+        "Muster, Erika (ORG A)",
+        "Zeta, Kim (ORG A)",
+    ]
+    assert all_people[1]["org"] == "ORG A"
+    filtered = ado.personen_suchen("ORG A", limit=1)
+    assert filtered == [{"name": "Muster, Erika (ORG A)", "org": "ORG A"}]
+
+
 def test_devops_person_is_escaped():
     fake = Fake({("POST", "/_apis/wit/wiql"): {"workItems": []}})
-    AzDevOps(ADO, token="pat", transport=fake).meine(person="O'Brien, Anna", offen=False)
+    cfg = pol.Quelle(
+        aktiv=True,
+        url="https://tfs.example/tfs",
+        collection="TIA",
+        projekt="TIA Portal",
+        personen=("O'Brien, Anna",),
+    )
+    AzDevOps(cfg, token="pat", transport=fake).meine(person="O'Brien, Anna", offen=False)
     query = fake.calls[0][3]["query"]
     assert "'O''Brien, Anna'" in query and "@Me" not in query and "NOT IN" not in query
 
@@ -165,6 +247,67 @@ def test_mcp_tools_only_for_enabled_sources():
     )
     assert {"ft_suche", "ft_inhalt"} <= set(t)
     assert not any(n.startswith(("gitlab_", "devops_")) for n in t)
+
+
+def test_mcp_devops_profiles_are_local_and_policy_checked(set_policy):
+    config = '[azdevops]\naktiv = true\nurl = "https://tfs.example"\npersonen = ["Muster, Erika"]\n'
+    set_policy(config)
+    p = pol.load()
+    tools = mcp_server.tools(p)
+    assert "devops_personen" in tools
+    assert tools["devops_profile"]() == ["Muster, Erika"]
+    set_policy('[azdevops]\naktiv = false\nurl = "https://tfs.example"\n')
+    with pytest.raises(BrainError, match="Gesperrt"):
+        tools["devops_profile"]()
+
+
+def test_inbox_add_source_deduplicates_and_works_with_sort(vault, set_policy):
+    from brain import inbox, sort
+
+    set_policy('[schreiben]\nmodus = "einsortieren"\n')
+    p = pol.load()
+    tools = mcp_server.tools(p)
+    first = tools["inbox_add_quelle"](
+        quelle="azdevops",
+        quelle_id="12345",
+        url="https://tfs.example/item/12345",
+        kategorie="Bug",
+        text="# Bug 12345\n\nDetails",
+        title="Bug 12345 Test",
+    )
+    assert first["duplicate"] is False
+    second = tools["inbox_add_quelle"](
+        quelle="azdevops",
+        quelle_id="12345",
+        url="https://tfs.example/item/12345",
+        kategorie="Bug",
+        text="# Bug 12345\n\nGeändert",
+        title="Bug 12345 Test",
+    )
+    assert second == {"path": first["path"], "duplicate": True}
+    # Kompatibel mit brain set (source: brain-cli bleibt erhalten)
+    note_name = first["path"].removeprefix("00_Inbox/").removesuffix(".md")
+    _, lines = sort.set_fields(vault, note_name, {"type": "wissen"}, apply=False)
+    assert lines == ["type: wissen"]
+    assert "azdevops:12345" in inbox.known_source_ids(vault)
+
+
+def test_setup_slidev_and_dashboard_templates(tmp_path):
+    from brain import setup
+
+    slidev_dir = tmp_path / "deck"
+    created, skipped = setup.setup_slidev(slidev_dir, titel="Demo-Vortrag")
+    assert set(created) == {"README.md", "package.json", "slides.md"}
+    assert skipped == []
+    assert "Demo-Vortrag" in (slidev_dir / "slides.md").read_text(encoding="utf-8")
+    # Nie überschreiben
+    created2, skipped2 = setup.setup_slidev(slidev_dir, titel="Neu")
+    assert created2 == [] and set(skipped2) == {"README.md", "package.json", "slides.md"}
+
+    vault_dir = tmp_path / "vault"
+    v_created, _ = setup.setup_vault(vault_dir, "Alex")
+    assert "99_Meta/Dashboards/Dashboard Quellen.md" in v_created
+    assert ".github/prompts/quellen-import.prompt.md" in v_created
 
 
 def test_mcp_source_tool_checks_policy_at_call_time(set_policy):

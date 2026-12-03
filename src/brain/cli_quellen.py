@@ -25,6 +25,12 @@ def _c(name: str):
     return quellen.client(name, pol.load())
 
 
+def _devops_profile() -> list[str]:
+    policy = pol.load()
+    policy.require("quelle_azdevops")
+    return list(policy.azdevops.personen)
+
+
 def add_parsers(sub) -> None:
     # gitlab
     p = sub.add_parser("gitlab", help="GitLab lesen: Projekte, Issues, MRs, Dateien, Suche")
@@ -73,11 +79,19 @@ def add_parsers(sub) -> None:
     p.set_defaults(func=lambda a: _out(_c("azdevops").ich()))
     p = d.add_parser("meine", help="mir zugewiesene Work Items, neueste zuerst")
     p.add_argument("--alle", action="store_true", help="auch geschlossene")
-    p.add_argument("--typ", action="append", help="z. B. Bug, Task (mehrfach möglich)")
-    p.add_argument("--person", default="", help="Anzeigename einer anderen Person")
-    p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--typ", action="append", help="z. B. Bug, Task, Feature (mehrfach möglich)")
+    p.add_argument("--status", action="append", help="z. B. Active, Resolved (mehrfach möglich)")
+    p.add_argument("--person", default="", help="freigegebenes Profil einer anderen Person")
+    p.add_argument("--limit", type=int, default=3, help="maximale Trefferzahl (höchstens 100)")
     p.set_defaults(func=lambda a: _out(
-        _c("azdevops").meine(not a.alle, a.typ, a.limit, a.person)))  # fmt: skip
+        _c("azdevops").meine(not a.alle, a.typ, a.limit, a.person, a.status)))  # fmt: skip
+    d.add_parser("profile", help="lokal freigegebene AssignedTo-Profile anzeigen").set_defaults(
+        func=lambda a: _out(_devops_profile())
+    )
+    p = d.add_parser("personen", help="Personen aus Projekt-Teams suchen (begrenzt)")
+    p.add_argument("suche", nargs="?", default="", help="Teil des Namens oder der Org-Einheit")
+    p.add_argument("--limit", type=int, default=20, help="maximale Trefferzahl (höchstens 50)")
+    p.set_defaults(func=lambda a: _out(_c("azdevops").personen_suchen(a.suche, a.limit)))
     p = d.add_parser("item", help="ein Work Item mit Verlauf")
     p.add_argument("id", type=int)
     p.add_argument("--verlauf", type=int, default=15)
@@ -111,6 +125,22 @@ def add_policy_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--devops-collection")
     p.add_argument("--devops-projekt")
     p.add_argument("--devops-api-version")
+    profiles = p.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--devops-person",
+        action="append",
+        help="freigegebenes AssignedTo-Profil (wiederholbar, ersetzt die Liste)",
+    )
+    profiles.add_argument(
+        "--add-devops-person",
+        action="append",
+        help="AssignedTo-Profil zur bestehenden Liste hinzufügen (wiederholbar)",
+    )
+    profiles.add_argument(
+        "--clear-devops-personen",
+        action="store_true",
+        help="alle lokal freigegebenen Azure-DevOps-Profile entfernen",
+    )
     p.add_argument("--ft-url")
     p.add_argument("--ft-sprache")
 
@@ -128,12 +158,24 @@ def apply_policy_flags(data: dict, args: argparse.Namespace) -> None:
         ("azdevops", "collection"): args.devops_collection,
         ("azdevops", "projekt"): args.devops_projekt,
         ("azdevops", "api_version"): args.devops_api_version,
+        ("azdevops", "personen"): args.devops_person,
         ("fluidtopics", "url"): args.ft_url,
         ("fluidtopics", "sprache"): args.ft_sprache,
     }
     for (section, key), value in fields.items():
         if value is not None:
             data[section][key] = value.rstrip("/") if key == "url" else value
+    if args.add_devops_person:
+        existing = list(data["azdevops"].get("personen", []))
+        seen = {p.strip().casefold() for p in existing}
+        for name in args.add_devops_person:
+            clean = name.strip()
+            if clean and clean.casefold() not in seen:
+                existing.append(clean)
+                seen.add(clean.casefold())
+        data["azdevops"]["personen"] = existing
+    if args.clear_devops_personen:
+        data["azdevops"]["personen"] = []
     for name in args.quelle_an:
         data[name]["aktiv"] = True
     for name in args.quelle_aus:
