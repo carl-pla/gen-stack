@@ -15,22 +15,24 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/gen-stack:setup`“.
 
   Befehle im Chat
   setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
+  quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
+  slidev [ordner]       Slidev-Präsentation in separatem Ordner aus 2brain-Notizen erstellen
   intro                 Kurze Tour durch dein 2brain
   hilfe                 Diese Übersicht
   Nur Claude Code:      brain · inbox-einsortieren · m365 · reflect
                         Agents: recherche · vault-pfleger
-  Copilot im Vault:     /fragen · /inbox-einsortieren · /m365-abholen
+  Copilot im Vault:     /fragen · /inbox-einsortieren · /m365-abholen · /quellen-import
 
   brain-CLI (jeder Agent, jedes Terminal)
   brain doctor                      Einrichtung prüfen (Vault, Policy, MCP, Zugänge)
   brain search|read|related         lesen
-  brain inbox add                   neue Rohnotiz
+  brain inbox add|import-quelle     neue Rohnotiz oder deduplizierter Quellenimport
   brain move|set [--apply]          einsortieren (ohne --apply nur Trockenlauf)
   brain m365 mail|teams …           Outlook/Teams lesen, … pull = in die Inbox
   brain gitlab|devops|ft …          Wissensquellen lesen (GitLab, Azure DevOps, Fluid Topics)
   brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
   brain secret set|status|delete    Zugangs-Tokens im Schlüsselbund (nie im Chat)
-  brain setup vault <ordner>        neuen Vault anlegen
+  brain setup vault|slidev <ordner> neuen Vault oder separaten Slidev-Ordner anlegen
   brain mcp                         MCP-Server für Copilot/VS Code
 
   Software-Projekte: eigenes Plugin software-plugin

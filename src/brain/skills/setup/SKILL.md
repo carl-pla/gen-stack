@@ -69,17 +69,30 @@ Gibt es schon eine Policy: `--edit` statt neu (nur Angegebenes ändern).
 Frage (Mehrfachauswahl), welche Quellen der Agent **lesen** darf. Jede Quelle ist nur lesend, schreiben geht nie:
 - **GitLab:** Projekte, Issues, Merge Requests, Dateien, Code-Suche. Braucht URL (z. B. `https://code.siemens.com`)
   und optional Gruppen für die Suche über mehrere Projekte.
-- **Azure DevOps / TFS:** eigene Work Items mit Verlauf. Braucht URL (bei TFS inkl. `/tfs`), Collection und Projekt.
+- **Azure DevOps / TFS:** Work Items des angemeldeten PAT-Kontos. Braucht URL (bei TFS inkl. `/tfs`),
+  Collection und Projekt. Für fremde Work Items frage nach jedem gewünschten Profilnamen einzeln und konfiguriere
+  diese als lokale Allowlist. Über `brain devops personen "<suche>"` kann eine begrenzte Auswahl aus den
+  Projekt-Teams angezeigt werden (bei fehlender Berechtigung manuelle Eingabe des exakten `AssignedTo`-Namens).
+  Ein Profil ist nur ein `AssignedTo`-Filter, keine Anmeldung oder Rechteübernahme für diese Person; der
+  PAT-Besitzer muss selbst Zugriff haben.
+  Bei Azure DevOps Server/TFS ist Entra-OAuth laut Microsoft nicht verfügbar; die Entra-App für M365 ersetzt das
+  PAT nicht. PAT-Rechte so klein wie möglich halten (Work Items: Read).
 - **Fluid Topics:** Produktdokumentation durchsuchen und lesen. Braucht die Portal-URL, optional Sprache (`de-DE`).
 
 Für die gewählten Quellen URL und Einstellungen erfragen, dann in einem Befehl:
 ```
-brain policy init --edit --quelle-an gitlab --gitlab-url "<url>" --gitlab-gruppen "<g1,g2>"   --quelle-an azdevops --devops-url "<url>" --devops-collection "<c>" --devops-projekt "<p>"   --quelle-an fluidtopics --ft-url "<url>" --ft-sprache de-DE
+brain policy init --edit --quelle-an gitlab --gitlab-url "<url>" --gitlab-gruppen "<gruppe>" --quelle-an azdevops --devops-url "<url>" --devops-collection "<c>" --devops-projekt "<p>" --add-devops-person "<Anzeigename>" --quelle-an fluidtopics --ft-url "<url>" --ft-sprache de-DE
 ```
+`--add-devops-person` ist wiederholbar und ergänzt bestehende Profile; `--devops-person` ersetzt die gesamte Liste;
+`--clear-devops-personen` entfernt alle Profile. Namen mit Komma als einzelnes Argument in Anführungszeichen übergeben.
+Ohne freigegebene Person funktionieren nur eigene Items (`@Me`).
+Vor einer Abfrage fremder Items die Person, den Filter (z. B. Typ/Status) und das Limit nennen und bestätigen lassen.
+GitLab-Gruppenfilter analog nur auf die angefragten Gruppen setzen.
+Für den gezielten Import ins 2brain steht danach `{{CMD}}quellen-import` bereit, für Präsentationen `{{CMD}}slidev`.
 **Tokens** (nie im Chat): Erkläre, welchen Token der User anlegen soll, und dass er ihn **selbst** in einem eigenen
 Terminal eingibt. Die Eingabe bleibt unsichtbar und landet im Schlüsselbund des Betriebssystems:
 - GitLab: Personal Access Token mit nur `read_api` (Einstellungen → Access Tokens), dann `brain secret set gitlab`.
-- Azure DevOps: PAT mit „Work Items: Read“ (Profil → Security → Personal access tokens), dann
+- Azure DevOps Server/TFS: PAT mit „Work Items: Read“ (Profil → Security → Personal access tokens), dann
   `brain secret set azdevops`.
 - Fluid Topics: nur wenn das Portal einen API-Key verlangt, dann `brain secret set fluidtopics`.
 

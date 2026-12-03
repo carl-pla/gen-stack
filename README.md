@@ -95,8 +95,15 @@ code ~/2brain          # MCP-Server "brain" in .vscode/mcp.json starten, siehe d
 
 **Wissensquellen** (nur lesen, je einzeln freizugeben): GitLab (`brain gitlab`), Azure DevOps / TFS mit deinen
 Work Items (`brain devops`) und Fluid Topics (`brain ft`), dieselben Funktionen auch als MCP-Tools für Copilot.
-Einrichten mit `/setup quellen`. Zugangs-Tokens tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen im
-Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
+Bei TFS sind fremde Work Items nur über explizit lokal freigegebene `AssignedTo`-Profile abfragbar:
+`brain devops profile` zeigt diese Liste, `brain devops personen` sucht begrenzt in Projekt-Teams. Ein Profil ist
+kein Login als diese Person; die API verwendet weiterhin das PAT des angemeldeten Users und dessen Berechtigungen.
+Entra-OAuth unterstützt Azure DevOps Server/TFS nicht
+(siehe [Microsoft-Dokumentation](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/oauth?view=azure-devops)).
+Einrichten mit `/setup quellen`, gezielt in `00_Inbox/` importieren mit `/quellen-import` (mit Dublettenprüfung
+und `Dashboard Quellen.md` in der Vault-Vorlage). Für Präsentationen außerhalb des Vaults gibt es `/slidev` und
+`brain setup slidev <ordner>`. Zugangs-Tokens tippst du selbst ins Terminal: `brain secret set <name>`. Sie landen
+im Schlüsselbund des Betriebssystems, nie im Repo, im Vault oder im Chat.
 
 ## Guardrails in einem Satz je Modus
 

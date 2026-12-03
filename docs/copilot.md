@@ -28,11 +28,17 @@ in `.github/skills/setup/` des Repos.
 2. Vault-Ordner in VS Code öffnen. In `.vscode/mcp.json` auf **Start** über dem Server `brain` klicken
    (oder Befehl „MCP: List Servers“).
 3. Copilot-Chat im **Agent**-Modus öffnen. Die Tools `search`, `read`, `related`, `rights` und je nach Policy
-   `inbox_add`, `m365_mail_list`, `m365_mail_read`, `m365_teams_chats`, `m365_teams_messages` stehen bereit.
+   `inbox_add`, `inbox_add_quelle`, `m365_mail_list`, `m365_mail_read`, `m365_teams_chats`, `m365_teams_messages` stehen bereit.
 4. Für Outlook/Teams vorher einmal im Terminal `brain m365 login`.
 5. Freigegebene Wissensquellen bringen eigene Tools mit: `gitlab_projekte`, `gitlab_issues`, `gitlab_issue`,
-   `gitlab_mrs`, `gitlab_datei`, `gitlab_suche`, `gitlab_commits`, `devops_meine`, `devops_item`, `ft_suche`,
-   `ft_inhalt`. Tokens setzt du vorher selbst: `brain secret set gitlab|azdevops|fluidtopics`.
+   `gitlab_mrs`, `gitlab_datei`, `gitlab_suche`, `gitlab_commits`, `devops_profile`, `devops_personen`,
+   `devops_meine`, `devops_item`, `ft_suche`, `ft_inhalt`. Tokens setzt du vorher selbst:
+   `brain secret set gitlab|azdevops|fluidtopics`. `devops_profile` zeigt nur lokal explizit freigegebene
+   `AssignedTo`-Profile; `devops_personen` sucht begrenzt in den Teams des konfigurierten Projekts. Fremde Work
+   Items nur nach Nennung und Bestätigung des konkreten Profils und eines engen Filters abfragen. Das Profil
+   übernimmt keine Identität; TFS-Zugriff erfolgt mit dem PAT des Users. Entra-OAuth ist für Azure DevOps
+   Server/TFS nicht verfügbar.
+6. Für den gezielten Import steht `/quellen-import` bereit, für Präsentationen in einem separaten Ordner `/slidev`.
 
 ## Beispiele
 

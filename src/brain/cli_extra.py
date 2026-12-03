@@ -94,6 +94,20 @@ def cmd_setup_vault(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_setup_slidev(args: argparse.Namespace) -> int:
+    created, skipped = setup.setup_slidev(Path(args.ziel), args.titel or "Präsentation")
+    target = Path(args.ziel).expanduser().resolve()
+    if args.json:
+        _print_json({"ordner": str(target), "angelegt": created, "uebersprungen": skipped})
+        return 0
+    print(f"Slidev-Ordner: {target}\n✓ {len(created)} Dateien angelegt")
+    if skipped:
+        print(f"• {len(skipped)} schon vorhanden, nicht überschrieben:")
+        print("\n".join(f"  - {s}" for s in skipped))
+    print("Nächster Schritt im Zielordner: npm install && npm run dev")
+    return 0
+
+
 # --- m365 ----------------------------------------------------------------------
 def _ctx(action: str):
     from brain.m365 import auth
@@ -345,6 +359,14 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p.add_argument("ziel")
     p.add_argument("--name", help="Vorname für Begrüßung und AGENTS.md")
     p.set_defaults(func=cmd_setup_vault)
+    p = ssub.add_parser(
+        "slidev",
+        parents=[common],
+        help="separaten Slidev-Präsentationsordner (außerhalb des Vaults) anlegen",
+    )
+    p.add_argument("ziel")
+    p.add_argument("--titel", default="Präsentation", help="Titel der ersten Folie")
+    p.set_defaults(func=cmd_setup_slidev)
 
     # m365
     p = sub.add_parser("m365", help="Outlook und Teams (nur lesen)")

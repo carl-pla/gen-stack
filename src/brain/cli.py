@@ -68,6 +68,32 @@ def cmd_inbox_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_inbox_import_quelle(args: argparse.Namespace) -> int:
+    text = args.text
+    if text is None:
+        if sys.stdin.isatty():
+            raise BrainError("Kein Text: als Argument übergeben oder per stdin pipen", code=2)
+        text = sys.stdin.read()
+    root = vault.vault_root()
+    path, duplicate = inbox.add_source(
+        root,
+        quelle=args.quelle,
+        quelle_id=args.id,
+        url=args.url,
+        kategorie=args.kategorie,
+        text=text,
+        title=args.title,
+    )
+    rel_path = vault.rel(root, path)
+    if args.json:
+        _print_json({"path": rel_path, "duplicate": duplicate})
+    elif duplicate:
+        print(f"bereits vorhanden: {rel_path}")
+    else:
+        print(rel_path)
+    return 0
+
+
 def cmd_move(args: argparse.Namespace) -> int:
     root = vault.vault_root()
     src, dest = sort.move(root, args.name, args.folder, apply=args.apply)
@@ -139,6 +165,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("text", nargs="?", help="Text (sonst stdin)")
     p.add_argument("--title", help="Titel für den Dateinamen (sonst erste Zeile)")
     p.set_defaults(func=cmd_inbox_add)
+    p = inbox_sub.add_parser(
+        "import-quelle",
+        parents=[common],
+        help="Einzelnes Quellenobjekt mit Metadaten und Dublettenprüfung in 00_Inbox/ speichern",
+    )
+    p.add_argument("--quelle", required=True, choices=inbox.ALLOWED_SOURCES)
+    p.add_argument("--id", required=True, help="stabile ID der Quelle, z. B. 6561280")
+    p.add_argument("--url", default="", help="Quell-URL")
+    p.add_argument("--kategorie", default="element", help="z. B. Bug, Task, Issue, Doku")
+    p.add_argument("--title", help="Titel für den Dateinamen (sonst erste Zeile)")
+    p.add_argument("text", nargs="?", help="Inhalt als Markdown (sonst stdin)")
+    p.set_defaults(func=cmd_inbox_import_quelle)
 
     p = sub.add_parser("move", parents=[common], help="Inbox-Notiz einsortieren (Trockenlauf)")
     p.add_argument("name", help="Notiz in 00_Inbox/")

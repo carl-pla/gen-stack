@@ -95,6 +95,15 @@ def setup_vault(
     return render_template("vault", target, values)
 
 
+def setup_slidev(
+    target: Path, titel: str = "Präsentation", today: dt.date | None = None
+) -> tuple[list[str], list[str]]:
+    """Slidev-Starter-Ordner außerhalb des Vaults anlegen. -> (angelegt, übersprungen)."""
+    today = today or dt.date.today()
+    values = {"{{TITEL}}": titel.strip() or "Präsentation", "{{DATUM}}": today.isoformat()}
+    return render_template("slidev", target, values)
+
+
 def write_generated(path: Path, text: str) -> bool:
     """Erzeugte Datei schreiben (z. B. Rollen). Nur neu oder wenn sich der Inhalt ändert."""
     if path.exists() and path.read_text(encoding="utf-8") == text:
@@ -135,6 +144,7 @@ COMMENTS = {
     "collection": "Collection (Azure DevOps Server/TFS), bei dev.azure.com leer",
     "projekt": "Projektname",
     "api_version": "REST-API-Version",
+    "personen": "explizit erlaubte AssignedTo-Profile (nur Azure DevOps Server/TFS)",
     "sprache": "Inhaltssprache, z. B. de-DE (leer = alle)",
     "gitlab.aktiv": "GitLab lesen (Token: brain secret set gitlab)",
     "azdevops.aktiv": "Azure DevOps lesen (Token: brain secret set azdevops)",
