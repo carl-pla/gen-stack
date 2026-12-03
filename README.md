@@ -71,6 +71,11 @@ ihre Quelle prüfen und ein Update nach Bestätigung durchführen. Plugin, CLI u
 Komponenten; ein Plugin-Update oder MCP-Neustart kann einen manuellen Schritt erfordern. Der Skill ändert
 weder deinen Vault noch deine persönliche Policy.
 
+Mit `/gen-stack:feedback` im Plugin beziehungsweise `/feedback` im gen-stack-Klon kannst du eine
+konkrete Plugin-Verbesserung auf einem separaten Branch umsetzen und als GitLab-Merge-Request
+einreichen. Vor der Weitergabe von Sitzungskontext werden die bereinigten Inhalte bestätigt;
+private Vault-Daten und Zugangsdaten gehören nicht ins Projekt.
+
 ### Mit Claude Code
 
 ```text
@@ -153,7 +158,9 @@ Work Items nach ID dedupliziert. Historische Trefferzahlen werden nicht zugesich
 Bei 20.000 Query-Treffern oder ungültigen/unvollständigen Batch-Antworten scheitert der Abruf.
 Policy-Freigaben werden vor dem Abruf und bei jeder Anzeige geprüft.
 
-Mit `uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
+Im Chat führt `/gen-stack:devops-dashboard` (Claude-Plugin) beziehungsweise
+`/devops-dashboard` (Copilot im gen-stack-Klon) durch den Start. Alternativ mit
+`uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
 `--port 8766`. Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
 Link und Originalstatus, einschließlich geschlossener Items. Statusanzahlen beziehen sich auf
 die abgefragten Items; es gibt keine geschätzten Fortschrittsprozente. Abrufe verwenden das

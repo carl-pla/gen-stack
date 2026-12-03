@@ -61,6 +61,30 @@ def test_quellen_import_guides_personal_setup_safely():
     assert "/setup" in skillgen.render(skill, "repo")
 
 
+def test_devops_dashboard_skill_is_available_and_local():
+    skill = next(s for s in SOURCES if s.name == "devops-dashboard")
+    assert set(skill.ziele) == {"plugin", "repo"}
+    assert "brain devops dashboard" in skill.text
+    assert "brain secret status azdevops" in skill.text
+    assert "127.0.0.1" in skill.text
+    assert "HTTP 503" in skill.text
+    assert "keine Policy ungefragt ändern" in skill.text
+    assert "/gen-stack:update" in skillgen.render(skill, "plugin")
+    assert "/update" in skillgen.render(skill, "repo")
+
+
+def test_feedback_skill_targets_both_clients_and_protects_private_data():
+    skill = next(s for s in SOURCES if s.name == "feedback")
+    assert set(skill.ziele) == {"plugin", "repo"}
+    assert "ausdrücklich bestätigen" in skill.text
+    assert "separaten Branch" in skill.text
+    assert "Merge Request" in skill.text
+    assert "glab" in skill.text
+    assert "niemals automatisch mergen oder force-pushen" in skill.text.lower()
+    assert "/gen-stack:feedback" in skillgen.render(skill, "plugin")
+    assert "/feedback" in skillgen.render(skill, "repo")
+
+
 def test_commands_rendered_per_client():
     setup = next(s for s in SOURCES if s.name == "setup")
     assert "/gen-stack:intro" in skillgen.render(setup, "plugin")

@@ -17,6 +17,8 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
   setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
   update                gen-stack und brain nach Bestätigung aktualisieren
   quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
+  devops-dashboard      Lokale Azure-DevOps-Arbeitsübersicht im Browser
+  feedback              gen-stack-Verbesserung als Merge Request einreichen
   slidev [ordner]       Slidev-Präsentation in separatem Ordner aus 2brain-Notizen erstellen
   intro                 Kurze Tour durch dein 2brain
   hilfe                 Diese Übersicht
