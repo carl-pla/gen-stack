@@ -19,6 +19,7 @@ from brain.quellen.azdevops import TEXTFELDER, editorial_status, matches_departm
 from brain.vault import BrainError
 
 DASHBOARD_DEPARTMENT = "DI AUT SP SYS IM 4"
+HIDDEN_STATES = frozenset({"done", "closed", "completed"})
 
 
 def next_refresh(now: datetime) -> datetime:
@@ -35,6 +36,10 @@ def status_class(status: str) -> str:
     if key in {"blocked", "impediment"}:
         return "blocked"
     return "other"
+
+
+def is_hidden_state(status: str) -> bool:
+    return status.strip().casefold() in HIDDEN_STATES
 
 
 def _text(value: object) -> str:
@@ -101,7 +106,8 @@ li {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem
   padding: .75rem 0; border-top: 1px solid #d6e0df; overflow-wrap: anywhere; }}
 a {{ color: #005eaa; }}
 </style></head><body><header><h1>Work-Item-Übersicht</h1>
-<p>{scope} · Stand: {stamp} · Status im Original</p></header>
+<p>{scope} · Stand: {stamp} · Status im Original</p>
+<p>Ausgeblendet: Done, Closed und Completed. Resolved bleibt sichtbar.</p></header>
 <main>{body}</main></body></html>"""
 
 
@@ -111,13 +117,13 @@ def render_detail(
     fields = work_item["fields"]
     summary = client._summary(work_item)
     tags = fields.get("System.Tags") or ""
-    blocks = []
+    texts = {}
     for key, label in TEXTFELDER.items():
         value = fields.get(key) or ""
         if not isinstance(value, str):
             raise BrainError("Ungültiges Work-Item-Textfeld.")
         text = html_to_text(value).strip() or "Nicht vorhanden."
-        blocks.append(f"<section><h2>{_text(label)}</h2><pre>{_text(text)}</pre></section>")
+        texts[key] = (label, text)
     if additional is None:
         extra = "Abruf fehlgeschlagen oder Additional-Info-Reiter nicht verfügbar."
     elif not additional:
@@ -148,17 +154,27 @@ a {{ color: #005eaa; }}
 <h1>{_text(summary["typ"])} {_text(summary["id"])}: {_text(summary["titel"])}</h1>
 <p>TFS-Status: {_text(summary["status"])} · Doku-Status: {_text(editorial_status(tags))}</p>
 <p>Zugewiesen: {_text(summary["zugewiesen"])} · Tags: {_text(tags or "Keine")}</p>
-{"".join(blocks)}
-<section><h2>Additional Info</h2>{extra}</section>
-<section><h2>Verlauf (letzte Ereignisse)</h2><pre>{_text(events)}</pre></section>
-<section><h2>Redaktionelle Einordnung</h2>
-<p>Für dieses ausgewählte Item gezielt im Agenten erfragen. Keine automatische Feldzuordnung;
-Quellen und Unsicherheiten sind anzugeben.</p>
-<h3>Anforderungen</h3><p>Gezielt anhand der vorhandenen Informationen einordnen lassen.</p>
-<h3>Betroffene Topics</h3><p>Erwähnte Topics und ihre Belege gezielt erfragen.</p>
-<h3>Kommunikation</h3><p>Vorhandene Hinweise und Verlauf gezielt auswerten lassen.</p>
-<h3>To-dos</h3><p>Offene Aufgaben gezielt erfragen; nicht aus dem Status ableiten.</p>
-</section></body></html>"""
+<section><h2>Anforderungen</h2><h3>Akzeptanzkriterien</h3>
+<p>Quelle: Microsoft.VSTS.Common.AcceptanceCriteria</p>
+<pre>{_text(texts["Microsoft.VSTS.Common.AcceptanceCriteria"][1])}</pre></section>
+<section><h2>Betroffene Topics</h2>
+<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.</p>
+</section>
+<section><h2>Kommunikation</h2><h3>Verlauf (letzte Ereignisse)</h3>
+<p>Quelle: Work-Item-Verlauf; enthält auch Status- und Zuweisungsänderungen.</p>
+<pre>{_text(events)}</pre></section>
+<section><h2>To-dos</h2>
+<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.</p>
+</section>
+<section><h2>Weitere Originalquellen (nicht automatisch zugeordnet)</h2>
+<h3>{_text(texts["System.Description"][0])}</h3>
+<p>Quelle: System.Description</p><pre>{_text(texts["System.Description"][1])}</pre>
+<h3>{_text(texts["Microsoft.VSTS.TCM.ReproSteps"][0])}</h3>
+<p>Quelle: Microsoft.VSTS.TCM.ReproSteps</p>
+<pre>{_text(texts["Microsoft.VSTS.TCM.ReproSteps"][1])}</pre>
+<h3>Additional Info</h3>{extra}</section>
+<p>Für eine semantische Einordnung dieses ausgewählten Items den Agenten gezielt fragen;
+Quellen und Unsicherheiten sind anzugeben.</p></body></html>"""
 
 
 def load_groups() -> tuple[pol.Quelle, list[tuple[str, list[dict]]]]:
@@ -198,7 +214,8 @@ def load_groups() -> tuple[pol.Quelle, list[tuple[str, list[dict]]]]:
     collect(client.abteilungs_uebersicht(selected, policy))
     grouped = {}
     for item in items.values():
-        grouped.setdefault(item["zugewiesen"], []).append(item)
+        if not is_hidden_state(item["status"]):
+            grouped.setdefault(item["zugewiesen"], []).append(item)
     groups = sorted(grouped.items(), key=lambda pair: pair[0].casefold())
     require_current_scope()
     return policy.azdevops, groups
@@ -273,6 +290,9 @@ class Dashboard:
             raise BrainError("Work Item nicht mehr im freigegebenen Projekt oder Scope.", 2)
         if not isinstance(fields.get("System.Tags", ""), str):
             raise BrainError("Ungültige Work-Item-Tags.")
+        status = fields.get("System.State")
+        if not isinstance(status, str) or not status.strip() or is_hidden_state(status):
+            raise BrainError("Work Item ist nicht mehr in der Dashboard-Übersicht.", 2)
         try:
             additional = client.additional_info(item_id, work_item)
         except BrainError:

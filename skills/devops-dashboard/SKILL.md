@@ -10,6 +10,7 @@ disable-model-invocation: true
 Das Dashboard zeigt ausschließlich Azure-DevOps-Work-Items der Abteilung `DI AUT SP SYS IM 4`
 lokal im Browser. Die Abteilung muss in der persönlichen Policy freigegeben sein. Es liest Daten nur
 über `brain`; keine Items, Profile, Tokens oder Policy-Einstellungen ändern.
+Items mit TFS-Status `Done`, `Closed` oder `Completed` werden ausgeblendet; `Resolved` bleibt sichtbar.
 
 1. `brain --version` prüfen. Fehlt die CLI oder unterstützt sie das Dashboard nicht, auf `/gen-stack:setup` beziehungsweise `/gen-stack:update` verweisen und abbrechen.
 2. `brain policy show` und `brain secret status azdevops` ausführen. Fehler oder fehlende Freigaben beziehungsweise Zugang offen melden. Keine Tokens erfragen, anzeigen oder eingeben und keine Policy ungefragt ändern. Für die Einrichtung auf `/gen-stack:setup quellen` verweisen.
