@@ -73,6 +73,49 @@ def test_render_has_local_item_link_and_separate_status():
     assert "Resolved" in page and "Im Review" in page
 
 
+@pytest.mark.parametrize(
+    ("status", "hidden"),
+    [
+        ("Done", True),
+        (" CLOSED ", True),
+        ("completed", True),
+        ("Resolved", False),
+        ("Active", False),
+        ("DocuDone", False),
+    ],
+)
+def test_hidden_states_are_exact(status, hidden):
+    assert dashboard.is_hidden_state(status) is hidden
+
+
+def test_refresh_hides_done_states_from_groups_counts_and_detail_access(monkeypatch):
+    cfg = pol.Quelle(aktiv=True, url="https://example.test", projekt="Test",
+                     abteilungen=(dashboard.DASHBOARD_DEPARTMENT,))  # fmt: skip
+    policy = pol.Policy(azdevops=cfg)
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    assigned = f"A ({dashboard.DASHBOARD_DEPARTMENT})"
+    rows = [
+        {"id": i, "zugewiesen": assigned, "titel": f"Item {i}", "status": status}
+        for i, status in enumerate(("Done", "Closed", "Completed", "Resolved", "Active"), 1)
+    ]
+
+    class Client:
+        def abteilungs_uebersicht(self, *_):
+            return rows
+
+    monkeypatch.setattr(dashboard.quellen, "client", lambda *args: Client())
+    state = dashboard.Dashboard()
+    state.refresh()
+    assert state.item_ids == frozenset({4, 5})
+    page = state.current_page()
+    assert all(f'href="/item/{i}"' not in page for i in (1, 2, 3))
+    assert all(f'href="/item/{i}"' in page for i in (4, 5))
+    assert "Resolved: 1" in page and "Active: 1" in page
+    assert "Done: 1" not in page and "Closed: 1" not in page
+    with pytest.raises(BrainError, match="nicht in"):
+        state.current_detail(1)
+
+
 def detail_state(monkeypatch, changes=None):
     cfg = pol.Quelle(aktiv=True, url="https://example.test", projekt="Test",
                      abteilungen=(dashboard.DASHBOARD_DEPARTMENT,))  # fmt: skip
@@ -123,6 +166,37 @@ def test_detail_scoped_and_escapes_all_source_data(monkeypatch):
     assert all(
         name in page for name in ("Anforderungen", "Betroffene Topics", "Kommunikation", "To-dos")
     )
+
+
+def test_detail_places_only_identified_sources_in_four_categories(monkeypatch):
+    state, _, _ = detail_state(
+        monkeypatch,
+        {
+            "Microsoft.VSTS.Common.AcceptanceCriteria": "<p>Kriterium</p>",
+            "Microsoft.VSTS.TCM.ReproSteps": "<p>Reproduktionstext</p>",
+        },
+    )
+    page = state.current_detail(42)
+    requirements = page.split("<h2>Anforderungen</h2>")[1].split("</section>")[0]
+    topics = page.split("<h2>Betroffene Topics</h2>")[1].split("</section>")[0]
+    communication = page.split("<h2>Kommunikation</h2>")[1].split("</section>")[0]
+    todos = page.split("<h2>To-dos</h2>")[1].split("</section>")[0]
+    other = page.split("<h2>Weitere Originalquellen")[1].split("</section>")[0]
+    assert "Kriterium" in requirements and "AcceptanceCriteria" in requirements
+    assert "Kein eindeutig zugeordnetes Azure-Feld" in topics
+    assert "&lt;script&gt;event&lt;/script&gt;" in communication and "Status-" in communication
+    assert "Kein eindeutig zugeordnetes Azure-Feld" in todos
+    assert "Ein Text" in other and "Reproduktionstext" in other and "Custom.Test" in other
+    assert "Ein Text" not in requirements and "Reproduktionstext" not in todos
+
+
+@pytest.mark.parametrize("status", ["Done", "Closed", "Completed", None])
+def test_detail_rejects_new_hidden_or_missing_status_before_further_requests(monkeypatch, status):
+    state, client, calls = detail_state(monkeypatch, {"System.State": status})
+    monkeypatch.setattr(client, "additional_info", lambda *args: pytest.fail("unexpected request"))
+    with pytest.raises(BrainError):
+        state.current_detail(42)
+    assert calls == ["item"]
 
 
 @pytest.mark.parametrize(

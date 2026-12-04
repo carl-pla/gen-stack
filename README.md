@@ -164,15 +164,20 @@ Im Chat führt `/gen-stack:devops-dashboard` (Claude-Plugin) beziehungsweise
 `--port 8766`. Der Scope ist für alle Nutzer auf `DI AUT SP SYS IM 4` beschränkt; ohne
 entsprechende lokale Freigabe startet das Dashboard nicht. Andere Policy-Freigaben bleiben unverändert.
 Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
-Link und Originalstatus, einschließlich geschlossener Items. Statusanzahlen beziehen sich auf
-die abgefragten Items; es gibt keine geschätzten Fortschrittsprozente. Abrufe verwenden das
+Link und Originalstatus. Die TFS-Status `Done`, `Closed` und `Completed` werden ausgeblendet;
+`Resolved` bleibt sichtbar. Statusanzahlen beziehen sich auf die angezeigten Items; es gibt
+keine geschätzten Fortschrittsprozente. Abrufe verwenden das
 konfigurierte Projekt und den vorhandenen Keyring-Zugang. API-Serverlimits können einen Abruf
 scheitern lassen. Daten bleiben im Prozessspeicher, nicht als Datei; lokale Programme und
 Benutzer können den auf IPv4-Loopback gebundenen Dienst erreichen.
 
-Ein Klick auf einen Titel lädt die Details dieses einzelnen Items: Beschreibung, Reproduktion,
-Akzeptanzkriterien, befüllte Felder des tatsächlichen **Additional Info**-Formularreiters und
-die letzten 15 Verlaufsereignisse. Zugriff nur, solange das Item in der aktuellen Übersicht ist
+Ein Klick auf einen Titel lädt die Details dieses einzelnen Items in vier Bereichen:
+**Anforderungen** zeigt die Akzeptanzkriterien; **Kommunikation** zeigt die letzten 15
+Verlaufsereignisse einschließlich möglicher Status- und Zuweisungsänderungen. Für
+**betroffene Topics** und **To-dos** ist kein eindeutig zugeordnetes Feld bekannt.
+Beschreibung, Reproduktion und befüllte Felder des tatsächlichen **Additional Info**-Reiters
+stehen als nicht automatisch zugeordnete Originalquellen darunter. Zugriff nur, solange das Item
+in der aktuellen Übersicht ist und nicht inzwischen einen ausgeblendeten Status angenommen hat
 und Projekt, Zuweisung und Policy weiterhin stimmen. Bei fehlendem Formular oder Fehlern wird
 dies ausdrücklich angezeigt. Es werden keine Details für alle Items vorgeladen.
 
