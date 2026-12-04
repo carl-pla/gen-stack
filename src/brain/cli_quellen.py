@@ -115,6 +115,9 @@ def add_parsers(sub) -> None:
     p.add_argument("id", type=int)
     p.add_argument("--verlauf", type=int, default=15)
     p.set_defaults(func=lambda a: _out(_c("azdevops").item(a.id, a.verlauf)))
+    p = d.add_parser("additional-info", help="befüllte Additional-Info-Felder eines Work Items")
+    p.add_argument("id", type=int)
+    p.set_defaults(func=lambda a: _out(_c("azdevops").additional_info(a.id)))
 
     # fluid topics
     p = sub.add_parser("ft", help="Fluid Topics lesen: Doku suchen und Topics lesen")

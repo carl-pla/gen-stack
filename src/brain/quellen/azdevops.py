@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import re
 import urllib.parse
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 
 from brain import policy as pol
@@ -29,8 +30,23 @@ TEXTFELDER = {
 GESCHLOSSEN = ("Closed", "Done", "Removed")
 BATCH = 200
 MAX_PERSONEN = 50
-DASHBOARD_FIELDS = ("System.Id", "System.Title", "System.State", "System.AssignedTo")
+DASHBOARD_FIELDS = ("System.Id", "System.Title", "System.State", "System.AssignedTo", "System.Tags")
 DASHBOARD_LIMIT = 20000
+EDITORIAL_TAGS = {
+    "doku-in-bearbeitung": "In Bearbeitung",
+    "doku-im-review": "Im Review",
+    "doku-in-uebersetzung": "In Übersetzung",
+}
+
+
+def editorial_status(tags: str) -> str:
+    present = {tag.strip().casefold() for tag in tags.split(";")}
+    matches = [label for tag, label in EDITORIAL_TAGS.items() if tag in present]
+    if not matches:
+        return "Nicht gesetzt"
+    if len(matches) > 1:
+        return "Widersprüchliche Tags"
+    return matches[0]
 
 
 def department_of(display_name: str) -> str:
@@ -238,6 +254,8 @@ class AzDevOps:
                     assigned = assigned.get("displayName")
                 if not isinstance(assigned, str) or not assigned.strip():
                     raise BrainError("AssignedTo-Anzeigename fehlt.")
+                if "System.Tags" in fields and not isinstance(fields["System.Tags"], str):
+                    raise BrainError("Ungültige Work-Item-Tags.")
                 if not allowed(assigned) and not filter_scope:
                     raise BrainError("Zugewiesener Anzeigename stimmt nicht mit Profil überein.")
             items.extend(batch)
@@ -254,6 +272,7 @@ class AzDevOps:
                         "id": item["id"],
                         "titel": fields["System.Title"],
                         "status": fields["System.State"],
+                        "doku_status": editorial_status(fields.get("System.Tags") or ""),
                         "zugewiesen": name,
                         "url": self.web_url(item["id"]),
                     }
@@ -287,6 +306,7 @@ class AzDevOps:
         lines = [f"# {s['typ']} {s['id']}: {s['titel']}", "",
                  f"Status: {s['status']} · Zugewiesen: {s['zugewiesen'] or '-'} · "
                  f"Iteration: {s['iteration']} · Prio: {s['prio'] or '-'}",
+                 f"Doku-Status: {editorial_status(f.get('System.Tags') or '')}",
                  f"Tags: {f.get('System.Tags') or '-'} · {s['url']}"]  # fmt: skip
         for key, label in TEXTFELDER.items():
             if text := html_to_text(f.get(key) or "").strip():
@@ -296,6 +316,73 @@ class AzDevOps:
             if events:
                 lines += ["", "## Verlauf (neueste zuletzt)", *events]
         return "\n".join(lines)
+
+    def additional_info(self, item_id: int, work_item: dict | None = None) -> list[dict]:
+        """Liest die befüllten Felder des Additional-Info-Tabs eines einzelnen Items."""
+        w = (
+            work_item
+            if work_item is not None
+            else self.http.get(f"_apis/wit/workitems/{int(item_id)}", self._v())
+        )
+        if not isinstance(w, dict):
+            raise BrainError("Ungültige Work-Item-Antwort.")
+        fields = w.get("fields")
+        if (
+            not isinstance(fields, dict)
+            or not isinstance(fields.get("System.WorkItemType"), str)
+            or not fields["System.WorkItemType"].strip()
+        ):
+            raise BrainError("Work-Item-Typ oder Felder fehlen.")
+        typ = urllib.parse.quote(fields["System.WorkItemType"], safe="")
+        form = self.http.get(f"{self.project}/_apis/wit/workitemtypes/{typ}", self._v())
+        if not isinstance(form, dict):
+            raise BrainError("Additional Info: ungültige Formularantwort.")
+        xml = form.get("xmlForm")
+        if not isinstance(xml, str) or not xml.strip() or len(xml) > 2_000_000:
+            raise BrainError("Additional Info: Formular ist nicht verfügbar oder zu groß.")
+        if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
+            raise BrainError("Additional Info: unsicheres XML-Formular.")
+        try:
+            root = ET.fromstring(xml)
+        except ET.ParseError as exc:
+            raise BrainError("Additional Info: ungültiges XML-Formular.") from exc
+        tabs = [
+            el
+            for el in root.iter()
+            if el.tag.rsplit("}", 1)[-1].casefold() == "tab"
+            and el.attrib.get("Label", "").casefold() == "additional info"
+        ]
+        if len(tabs) != 1:
+            raise BrainError("Additional Info: Reiter fehlt oder ist nicht eindeutig.")
+        if not isinstance(form.get("fields", []), list):
+            raise BrainError("Additional Info: ungültige Feldmetadaten.")
+        labels = {
+            entry["referenceName"]: entry.get("name") or entry["referenceName"]
+            for entry in form.get("fields", [])
+            if isinstance(entry, dict) and isinstance(entry.get("referenceName"), str)
+        }
+        result = []
+        seen = set()
+        for el in tabs[0].iter():
+            ref = el.attrib.get("FieldName") or el.attrib.get("fieldName")
+            if not ref or ref in seen:
+                continue
+            seen.add(ref)
+            value = fields.get(ref)
+            if value is None or value == "":
+                continue
+            if isinstance(value, dict):
+                value = value.get("displayName")
+            if not isinstance(value, (str, int, float, bool)):
+                raise BrainError(f"Additional Info: unbekannter Feldtyp für {ref}.")
+            result.append(
+                {
+                    "feld": ref,
+                    "label": labels.get(ref, ref),
+                    "wert": html_to_text(str(value)) if isinstance(value, str) else str(value),
+                }
+            )
+        return result
 
     def _verlauf(self, item_id: int) -> list[str]:
         res = self.http.get(f"_apis/wit/workitems/{item_id}/updates", self._v())

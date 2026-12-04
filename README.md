@@ -170,6 +170,21 @@ konfigurierte Projekt und den vorhandenen Keyring-Zugang. API-Serverlimits könn
 scheitern lassen. Daten bleiben im Prozessspeicher, nicht als Datei; lokale Programme und
 Benutzer können den auf IPv4-Loopback gebundenen Dienst erreichen.
 
+Ein Klick auf einen Titel lädt die Details dieses einzelnen Items: Beschreibung, Reproduktion,
+Akzeptanzkriterien, befüllte Felder des tatsächlichen **Additional Info**-Formularreiters und
+die letzten 15 Verlaufsereignisse. Zugriff nur, solange das Item in der aktuellen Übersicht ist
+und Projekt, Zuweisung und Policy weiterhin stimmen. Bei fehlendem Formular oder Fehlern wird
+dies ausdrücklich angezeigt. Es werden keine Details für alle Items vorgeladen.
+
+Der Doku-Status steht getrennt vom originalen TFS-Status und wird ausschließlich aus den
+manuell in Azure gesetzten Tags `doku-in-bearbeitung`, `doku-im-review` und
+`doku-in-uebersetzung` gelesen. Fehlt ein Tag oder sind mehrere gesetzt, wird das angezeigt;
+andere Tags wie `DocuDone` haben keine implizite Bedeutung. Änderungen erfolgen nur in Azure.
+Für eine gezielte Einordnung in Anforderungen, betroffene Topics, Kommunikation und To-dos
+kann der Agent für das ausgewählte Item `brain devops item <id>` und
+`brain devops additional-info <id>` bzw. die entsprechenden MCP-Tools nutzen. Er muss Belege
+nennen und Unsicherheit kennzeichnen; das Dashboard klassifiziert Inhalte nicht automatisch.
+
 **Der Befehl läuft dauerhaft als Server, nicht als beendender täglicher Collector.**
 Er aktualisiert beim Start und täglich um 08:00 lokaler Windows-Zeit. Ein fester Fälligkeitstermin
 bleibt über Wartezyklen erhalten: Nach Standby werden verpasste Aktualisierungen einmal

@@ -110,6 +110,72 @@ def test_wiql_escaping():
     assert wiql_str("O'Brien") == "'O''Brien'"
 
 
+def test_additional_info_reads_only_populated_fields_of_correct_tab():
+    fake = Fake(
+        {
+            ("GET", "/workitems/42?"): {
+                "id": 42,
+                "fields": {
+                    "System.WorkItemType": "Bug",
+                    "Custom.Test": "<p>Ein Wert</p>",
+                    "Custom.Empty": "",
+                    "Custom.Other": "Nicht im Tab",
+                },
+            },
+            ("GET", "/workitemtypes/Bug?"): {
+                "xmlForm": '<Form><Tab Label="Additional Info">'
+                '<Control FieldName="Custom.Test"/><Control FieldName="Custom.Test"/>'
+                '<Control FieldName="Custom.Empty"/></Tab>'
+                '<Tab Label="Other"><Control FieldName="Custom.Other"/></Tab></Form>',
+                "fields": [{"referenceName": "Custom.Test", "name": "Testfeld"}],
+            },
+        }
+    )
+    ado = AzDevOps(ADO, token="pat", transport=fake)
+    assert ado.additional_info(42) == [
+        {"feld": "Custom.Test", "label": "Testfeld", "wert": "Ein Wert"}
+    ]
+    assert len(fake.calls) == 2 and all(call[0] == "GET" for call in fake.calls)
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        "",
+        "<!DOCTYPE Form [<!ENTITY x 'unsafe'>]><Form/>",
+        "<Form>",
+        '<Form><Tab Label="Andere"/></Form>',
+        '<Form><Tab Label="Additional Info"/><Tab Label="Additional Info"/></Form>',
+        "x" * 2_000_001,
+    ],
+)
+def test_additional_info_rejects_bad_or_unsafe_forms(xml):
+    fake = Fake({("GET", "/workitemtypes/Bug?"): {"xmlForm": xml}})
+    ado = AzDevOps(ADO, token="pat", transport=fake)
+    with pytest.raises(BrainError, match="Additional Info"):
+        ado.additional_info(42, {"fields": {"System.WorkItemType": "Bug"}})
+
+
+def test_additional_info_cli_and_mcp_use_current_policy(monkeypatch, capsys):
+    from brain import cli, cli_quellen
+
+    class Client:
+        def additional_info(self, item_id):
+            return [{"feld": "Custom.Test", "wert": str(item_id)}]
+
+    monkeypatch.setattr(cli_quellen, "_c", lambda name: Client())
+    assert cli.main(["devops", "additional-info", "42"]) == 0
+    assert '"wert": "42"' in capsys.readouterr().out
+    policy = pol.Policy(azdevops=ADO)
+    tool = mcp_server.quellen_tools(policy)["devops_additional_info"]
+    monkeypatch.setattr(pol, "load", lambda: pol.Policy())
+    with pytest.raises(BrainError):
+        tool(42)
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    monkeypatch.setattr(quellen, "client", lambda name, current: Client())
+    assert tool(42)[0]["wert"] == "42"
+
+
 def test_devops_meine_uses_me_and_keeps_order():
     fake = Fake({
         ("POST", "/_apis/wit/wiql"): {"workItems": [{"id": 7}, {"id": 3}]},
