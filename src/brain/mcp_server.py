@@ -198,8 +198,13 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
             """Ein Work Item als Text: Beschreibung, Reproduktion, Akzeptanzkriterien, Verlauf."""
             return _q("azdevops").item(id, verlauf)
 
+        def devops_additional_info(id: int):
+            """Befüllte Additional-Info-Felder eines einzelnen Work Items aus dem TFS-Formular."""
+            return _q("azdevops").additional_info(id)
+
         out.update(devops_profile=devops_profile, devops_personen=devops_personen,
-                   devops_meine=devops_meine, devops_item=devops_item)  # fmt: skip
+                   devops_meine=devops_meine, devops_item=devops_item,
+                   devops_additional_info=devops_additional_info)  # fmt: skip
 
     if policy.allows("quelle_azdevops_abteilungen"):
 

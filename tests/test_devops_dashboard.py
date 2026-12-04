@@ -2,12 +2,13 @@
 
 from dataclasses import replace
 from datetime import datetime
+from io import BytesIO
 
 import pytest
 
 from brain import devops_dashboard as dashboard
 from brain import policy as pol
-from brain.quellen.azdevops import AzDevOps
+from brain.quellen.azdevops import AzDevOps, editorial_status
 from brain.vault import BrainError
 
 
@@ -45,6 +46,163 @@ def test_render_groups_escapes_values_and_preserves_status():
 )
 def test_status_colors_do_not_replace_labels(status, expected):
     assert dashboard.status_class(status) == expected
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ("", "Nicht gesetzt"),
+        ("DocuDone", "Nicht gesetzt"),
+        ("x; DOKU-IM-REVIEW ; x", "Im Review"),
+        ("doku-in-bearbeitung", "In Bearbeitung"),
+        ("doku-in-uebersetzung", "In Übersetzung"),
+        ("doku-im-review;doku-in-bearbeitung", "Widersprüchliche Tags"),
+        ("doku-im-review;DOKU-IM-REVIEW", "Im Review"),
+    ],
+)
+def test_editorial_tags_are_exact_and_independent(tags, expected):
+    assert editorial_status(tags) == expected
+
+
+def test_render_has_local_item_link_and_separate_status():
+    page = dashboard.render(
+        [("A", [{"id": 42, "titel": "Item", "status": "Resolved", "doku_status": "Im Review"}])],
+        datetime(2026, 1, 1),
+    )
+    assert 'href="/item/42"' in page
+    assert "Resolved" in page and "Im Review" in page
+
+
+def detail_state(monkeypatch, changes=None):
+    cfg = pol.Quelle(aktiv=True, url="https://example.test", projekt="Test",
+                     abteilungen=(dashboard.DASHBOARD_DEPARTMENT,))  # fmt: skip
+    policy = pol.Policy(azdevops=cfg)
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    work_item = {
+        "id": 42,
+        "fields": {
+            "System.TeamProject": "Test",
+            "System.AssignedTo": {"displayName": f"A ({dashboard.DASHBOARD_DEPARTMENT})"},
+            "System.WorkItemType": "Bug",
+            "System.Title": "<script>unsafe</script>",
+            "System.State": "Resolved",
+            "System.Description": "<p>Ein Text</p>",
+            "System.Tags": "doku-im-review",
+        },
+    }
+    work_item["fields"].update(changes or {})
+    client = AzDevOps(cfg, "fake")
+    calls = []
+
+    def get(*args):
+        calls.append("item")
+        return work_item
+
+    monkeypatch.setattr(client.http, "get", get)
+    monkeypatch.setattr(client, "additional_info",
+                        lambda *args: [{"label": "<label>", "feld": "Custom.Test",
+                                       "wert": "<unsafe>"}])  # fmt: skip
+    monkeypatch.setattr(client, "_verlauf", lambda *args: ["<script>event</script>"])
+    monkeypatch.setattr(dashboard.quellen, "client", lambda *args: client)
+    state = dashboard.Dashboard()
+    state.config, state.page, state.item_ids = cfg, "page", frozenset({42})
+    return state, client, calls
+
+
+def test_detail_scoped_and_escapes_all_source_data(monkeypatch):
+    state, _, calls = detail_state(monkeypatch)
+    with pytest.raises(BrainError):
+        state.current_detail(43)
+    assert calls == []
+    page = state.current_detail(42)
+    assert calls == ["item"]
+    assert "Resolved" in page and "Im Review" in page and "Ein Text" in page
+    assert "&lt;script&gt;" in page and "&lt;unsafe&gt;" in page
+    assert "<script>" not in page
+    assert "Additional Info" in page and "Custom.Test" in page
+    assert all(
+        name in page for name in ("Anforderungen", "Betroffene Topics", "Kommunikation", "To-dos")
+    )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"System.TeamProject": "Anderes"},
+        {"System.AssignedTo": {"displayName": "A (TEAM ANDERS)"}},
+        {"System.AssignedTo": None},
+    ],
+)
+def test_detail_rejects_changed_project_or_assignee_before_additional_calls(monkeypatch, changes):
+    state, client, calls = detail_state(monkeypatch, changes)
+    monkeypatch.setattr(client, "additional_info", lambda *args: pytest.fail("unexpected request"))
+    with pytest.raises(BrainError):
+        state.current_detail(42)
+    assert calls == ["item"]
+
+
+def test_detail_policy_revocation_during_fetch_stops_further_requests(monkeypatch):
+    state, client, _ = detail_state(monkeypatch)
+    original_get = client.http.get
+
+    def revoke(*args):
+        result = original_get(*args)
+        monkeypatch.setattr(pol, "load", lambda: pol.Policy())
+        return result
+
+    monkeypatch.setattr(client.http, "get", revoke)
+    monkeypatch.setattr(client, "additional_info", lambda *args: pytest.fail("unexpected request"))
+    with pytest.raises(BrainError):
+        state.current_detail(42)
+
+
+def test_detail_shows_source_errors_without_remote_content(monkeypatch):
+    state, client, _ = detail_state(monkeypatch)
+
+    def fail(*args):
+        raise BrainError("PRIVATE_RESPONSE")
+
+    monkeypatch.setattr(client, "additional_info", fail)
+    monkeypatch.setattr(client, "_verlauf", fail)
+    page = state.current_detail(42)
+    assert "Abruf fehlgeschlagen" in page and "Abruf des Verlaufs fehlgeschlagen" in page
+    assert "PRIVATE_RESPONSE" not in page
+
+
+@pytest.mark.parametrize(
+    ("path", "host", "code", "content"),
+    [
+        ("/", "127.0.0.1:8765", 200, "overview"),
+        ("/item/42", "localhost:8765", 200, "detail 42"),
+        ("/item/0", "localhost:8765", 404, ""),
+        ("/item/42?extra=1", "localhost:8765", 404, ""),
+        ("/item/42", "external.example", 400, ""),
+    ],
+)
+def test_handler_routes_and_validates_host(path, host, code, content):
+    class State:
+        def current_page(self):
+            return "overview"
+
+        def current_detail(self, item_id):
+            return f"detail {item_id}"
+
+    handler_type = dashboard.make_handler(State(), 8765)
+    handler = handler_type.__new__(handler_type)
+    handler.path = path
+    handler.headers = {"Host": host}
+    handler.wfile = BytesIO()
+    result = {}
+    handler.send_error = lambda status: result.update(code=status)
+    handler.send_response = lambda status: result.update(code=status)
+    handler.send_header = lambda key, value: result.update({key: value})
+    handler.end_headers = lambda: None
+    handler.do_GET()
+    assert result["code"] == code
+    assert handler.wfile.getvalue().decode() == content
+    if code == 200:
+        assert result["Cache-Control"] == "no-store"
+        assert "default-src 'none'" in result["Content-Security-Policy"]
 
 
 def test_dashboard_requires_source_and_im4_department(monkeypatch):

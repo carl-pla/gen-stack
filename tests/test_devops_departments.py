@@ -127,8 +127,9 @@ def test_department_query_escaping_local_filter_and_minimal_fields(monkeypatch):
     assert "CONTAINS '(UNIT''Q)'" in calls[0][0]
     assert "[System.TeamProject] = 'Test'" in calls[0][0]
     assert calls[0][1]["$top"] == 20000
-    assert fields == ["System.Id,System.Title,System.State,System.AssignedTo"]
-    assert set(rows[0]) == {"id", "titel", "status", "zugewiesen", "url"}
+    assert fields == ["System.Id,System.Title,System.State,System.AssignedTo,System.Tags"]
+    assert set(rows[0]) == {"id", "titel", "status", "doku_status", "zugewiesen", "url"}
+    assert rows[0]["doku_status"] == "Nicht gesetzt"
 
 
 def test_department_access_denied_before_api(monkeypatch):
