@@ -111,66 +111,77 @@ Die `brain`- und Inbox-Skills sind im Claude-Plugin direkt verfügbar; im Copilo
 Prompts und MCP-Werkzeuge. Ein Skill ist eine Anleitung, die CLI und die tatsächlichen Quellberechtigungen
 setzen die technischen Grenzen.
 
-## Gemeinsames Wissensrepo: Architekturvorschlag
+## IM-4-Wissenspool und privater Austausch: Architekturvorschlag
 
-> **Noch nicht implementiert:** Ein Shared-Brain-Konnektor, automatisches Verbinden, Verteilen oder Übernehmen
-> von Wissen und ein Dashboard für Wissens-MRs existieren derzeit nicht. Dieses Kapitel und die grafische
-> Seite zeigen ein Modell zur Besprechung, keine bereits verfügbaren Befehle.
-
-### Was wäre wo?
+> **Nur zur Abstimmung – nicht implementiert:** IM-4-Wissenspool, Vermittlungsdienst, privater Eingang,
+> dauerhafte Austauschübersicht, Teilen-Skill und automatische Übernahme sind noch nicht verfügbar.
+> Auch der bestehende GitLab-Adapter ist lesend; keine dieser Funktionen wird hiermit eingerichtet.
 
 ```mermaid
 flowchart LR
-  PA["Person A: persönlicher Vault"] -. "bewusst ausgewähltes Wissen" .-> BR["Vorschlags-Branch im Ziel-Wissensrepo"]
-  BR -. "MR und Prüfung" .-> W["Wissensrepo: main"]
-  W -. "geplant: einzeln auswählen" .-> PA
-  W -. "geplant: einzeln auswählen" .-> PB["Person B: persönlicher Vault"]
-  WT["Separates Team-Wissensrepo"] -. "nur für Berechtigte" .-> PT["Team-Brains"]
-  PL["Plugin-Repo: Code und Skills"] --> PF["Plugin-Feedback-MR"]
+  A["Person A: persönliches 2brain"] -. "Poolvorschlag: Branch + MR" .-> POOL["IM-4-Wissenspool: GitLab main"]
+  POOL -. "ausgewählt übernehmen" .-> B["Person B: persönliches 2brain"]
+  A -. "privat: Vorschau + Bestätigung" .-> BROKER["Vermittlungsdienst: Zugriffsprüfung"]
+  BROKER -. "nur für vorgesehenen Empfänger" .-> IN["Privater Eingang von B"]
+  IN -. "prüfen, übernehmen oder ablehnen" .-> B
+  IN -. "Status synchronisieren" .-> VIEW["Dauerhafte Übersicht im 2brain"]
+  PLUGIN["Plugin-Repo"] --> FEEDBACK["Plugin-Feedback-MR"]
 ```
 
-Gestrichelte Pfeile stehen für den **Vorschlag**, nicht für eine bereits vorhandene Synchronisation. Jede Person
-würde selbst entscheiden, welche freigegebenen Inhalte sie übernimmt; eine Verbindung zu einem Repo würde nicht
-automatisch private Notizen veröffentlichen. Trennung von Plugin-Code und Wissen verhindert, dass ein
-Plugin-Feedback versehentlich als Wissensfreigabe behandelt wird.
+Die gestrichelten Pfeile sind **geplant**, nicht aktiv. Der Pool ist „öffentlich“ nur **innerhalb des tatsächlich
+berechtigten IM-4-Leserkreises**, nicht öffentlich im Internet. Das Plugin-Repo für Code und Feedback ist davon
+getrennt. Persönliche Vaults werden nicht automatisch veröffentlicht oder miteinander synchronisiert.
 
-| Speicherort | Vorgesehener Inhalt | Wer darf lesen? |
-|---|---|---|
-| Persönlicher Vault | Eigene Notizen und Rohmaterial | Wer Zugriff auf den tatsächlichen Speicherort und das Gerät hat. |
-| Plugin-Repo | Code, Skills, Dokumentation und bereinigtes Plugin-Feedback | Die dafür in GitLab berechtigten Personen. |
-| Breites internes Wissensrepo **(Vorschlag)** | Für den gesamten internen Leserkreis freigegebenes Wissen | Alle für dieses GitLab-Projekt berechtigten Personen. „Intern verfügbar“ bedeutet nicht öffentlich im Internet. |
-| Eingeschränktes Team-Wissensrepo **(Vorschlag)** | Wissen nur für einen kleineren genehmigten Personenkreis | Nur tatsächlich berechtigte GitLab-Mitglieder und Gruppen. |
+### Weg A: Wissen für die Abteilung
 
-### Wie würde eine Änderung geteilt?
+1. Ein zukünftiger Skill lässt eine Person Inhalt und **IM-4-Pool** als Ziel auswählen und zeigt Leserkreis,
+   Inhalt und Quelle zur Bestätigung. Projektmitglieder und geerbte GitLab-Gruppenrechte vorher prüfen.
+2. Der Vorschlag wird auf einem Branch **im gemeinsamen Wissensrepo** gepusht und als Merge Request gegen
+   dessen `main` eingereicht. Ein Branch ist für die Prüfung, nicht für Vertraulichkeit gedacht.
+3. Berechtigte prüfen und mergen. Andere Mitglieder können den veröffentlichten Inhalt lesen und eine
+   Übernahme in ihr 2brain einzeln bestätigen; keine automatische Übernahme aller Inhalte.
 
-1. **Ziel und Leserkreis wählen.** Für Wissen zuerst anhand der Informationsklassifizierung entscheiden,
-   welches Wissensrepo passend ist. Für eine Plugin-Erweiterung das Plugin-Repo wählen, nicht das Wissensrepo.
-2. **Rechte prüfen.** Projekt-Sichtbarkeit, Mitglieder, geerbte Gruppenrechte und gegebenenfalls Gastzugriffe
-   mit der zuständigen Stelle prüfen. Inhalt nur teilen, wenn **alle** dort Leseberechtigten ihn sehen dürfen.
-3. **Branch anlegen.** Für eine zusammengehörige Änderung im passenden Repo einen eigenen Branch,
-   z. B. `vorschlag/thema`, vom aktuellen `main` erstellen. Für getrennte Inhalte oder unterschiedliche
-   Leserkreise separate Branches **in den jeweils passenden Repos** verwenden.
-4. **Prüfen und pushen.** Nur explizit freigegebene Inhalte prüfen und in den Branch **dieses Ziel-Repos**
-   pushen. Nie ungeprüft den ganzen persönlichen Vault oder Tokens übernehmen.
-5. **MR stellen.** Im gleichen Repo einen Merge Request vom Vorschlags-Branch nach `main` öffnen. Berechtigte
-   prüfen Inhalt, Quellen, Ziel und Freigabe. Der Merge erfolgt erst nach deren Entscheidung.
-6. **Gezielt nutzen.** Nach einem Merge können Projektberechtigte die Inhalte lesen. Eine Übernahme ins persönliche
-   Brain wäre eine spätere, nutzerbestätigte Funktion – sie geschieht heute nicht automatisch.
+### Weg B: Privat an eine Person
 
-### Wissen nur für bestimmte Personen
+1. Ein späterer Teilen-Skill zeigt ausgewählte Dateien, Empfängeridentität und eine Vorschau. Die Person
+   bestätigt ausdrücklich, bevor Inhalte das Gerät verlassen. Gesperrte Ordner, Tokens und nicht freigegebene
+   Inhalte bleiben ausgeschlossen. Für jede weitere Person ist deren Berechtigung und Freigabe zu prüfen.
+2. Ein **zentraler Vermittlungsdienst** könnte den Vorschlag entgegennehmen und einem privaten Eingang der
+   empfangenden Person zuordnen. Damit wäre kein neues GitLab-Repo pro Austausch nötig. Der Agent unterstützt
+   Auswahl und Vorschau; er ist selbst weder die sichere Ablage noch eine Zugriffskontrolle.
+3. Die empfangende Person meldet sich an, sieht nur für sie autorisierte Vorschläge und wählt **ansehen,
+   übernehmen oder ablehnen**. „Ablehnen“ bedeutet: keine Übernahme; der Inhalt war zum Prüfen bereits sichtbar.
+   Ein späterer Import würde nur nach erneuter Bestätigung und gemäß der lokalen Policy erfolgen.
+4. Der Dienst müsste die Zustellung und Statusänderungen zuverlässig speichern. Ob er einen bestehenden
+   unternehmensfreigegebenen Dienst verwendet oder neu betrieben wird, ist offen.
 
-- **Trenne Leserkreise durch getrennte private GitLab-Projekte.** Ein einzelnes Projekt für alle und ein separates
-  Team-Projekt für einen engeren Kreis sind einfacher zu prüfen als gemischte Inhalte.
-- Ein Ordnername, Tag, verschachtelter Pfad oder separater Branch ist **keine verlässliche Leseschranke**. Wer ein
-  Projekt lesen darf, kann grundsätzlich auch dessen Branches und Git-Historie lesen. Geschützte Branches regeln
-  Änderungen, nicht die Vertraulichkeit von Inhalten.
-- GitLab-Rechte können über Gruppen vererbt werden; auch MR-Inhalte, Forks, CI-Artefakte und Kopien müssen zum
-  vorgesehenen Leserkreis passen. Die konkrete GitLab-Konfiguration und Organisationsrichtlinien prüfen.
-- Einmal gepushte sensible Inhalte werden durch späteres Löschen einer Datei nicht zuverlässig aus Historie,
-  Caches oder Kopien entfernt. Keine Passwörter, PATs, fremden privaten Notizen oder nicht freigegebenen
-  personenbezogenen Daten pushen. Im Zweifel zuerst die zuständige Sicherheits- bzw. Datenschutzstelle fragen.
-- Die persönliche gen-stack-Policy ersetzt die Zugriffskontrolle auf dem GitLab-Server nicht. Zugriffe und
-  Freigaben eines späteren Konnektors müssten zusätzlich technisch geprüft und getestet werden.
+### Dauerhafte Übersicht im 2brain – geplant
+
+Eine persönliche Übersicht soll eingehende und ausgehende Vorschläge sowie Poolbeiträge nach Anmeldung
+anzeigen: z. B. `offen`, `angesehen`, `übernommen`, `abgelehnt`, `abgelaufen` oder `fehlgeschlagen`.
+Der Entwurf ist **keine implementierte Vault-Datei und kein Live-Dashboard**. Der spätere Dienst wäre die
+verbindliche Quelle für Zustellung und Status; eine lokale, ausdrücklich freigegebene Kopie könnte die
+Übersicht im 2brain dauerhaft verfügbar machen. Ohne Verbindung müsste sie ihren letzten Stand und mögliche
+Veralterung anzeigen, statt einen aktuellen Status zu behaupten. Welche Metadaten oder Inhalte lokal
+gespeichert werden, wie lange sie bleiben und wer sie auf dem Gerät sehen kann, muss vor Umsetzung geklärt werden.
+
+### Identität, Sicherheit und offene Entscheidungen
+
+| Bereich | Vorschlag / vor Umsetzung zu klären |
+|---|---|
+| Personenwahl | Aus einer ausdrücklich freigegebenen, verlässlichen IM-4-Mitgliederquelle; jede Person braucht eine eindeutige Konto-ID. |
+| Aktuelles Dashboard | Zugewiesene TFS-Items und Anzeigenamen sind **keine vollständige Mitgliederliste und kein Identitäts- oder Berechtigungsnachweis**. |
+| Privater Eingang | Server prüft angemeldete Absender und Empfänger bei jedem Zugriff und erzwingt Rechte pro Vorschlag; ein Agent oder versteckter UI-Knopf genügt nicht. |
+| Dienstbetrieb | Betreiber, Hosting, zulässige Datenklassifizierung, Verschlüsselung, Schlüsselverwaltung, Protokollierung ohne Inhalte, Aufbewahrung, Löschung und organisatorische Freigaben klären. |
+| Rollen / Änderungen | Statusübergänge, Rechte für Absender und Empfänger, Ablauf, Mehrfachempfänger, Wiederholungen und Fehlerbehandlung vorab festlegen und testen. |
+| Widerruf | Künftigen Zugriff einschränken, soweit technisch möglich; bereits angesehene oder kopierte Inhalte lassen sich nicht zuverlässig zurückholen. |
+| Pool | GitLab-Projekt- und geerbte Gruppenrechte prüfen; Branches, Ordner und Tags sind keine Leseschranken. |
+| Spätere UI | Eine lokale oder zentrale Weboberfläche könnte die Abläufe bedienen; Authentifizierung und Autorisierung bleiben serverseitig durchzusetzen. |
+
+Ein späterer Connector darf weder Zugangsdaten noch gesamte private Vaults ungefragt weitergeben. Vor einer
+Implementierung sind die IT-, Datenschutz- und Informationsklassifizierungsregeln sowie der konkrete
+Identitätsanbieter und die Berechtigungen abzustimmen. Diese Beschreibung stellt keine Zusage dar, dass ein
+vorgeschlagener Dienst bereits existiert oder genehmigt ist.
 
 ## Idee
 

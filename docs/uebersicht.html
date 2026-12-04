@@ -84,38 +84,43 @@
   </section>
 
   <section id="zusammenarbeit">
-    <h2>3. Gemeinsames Wissen: Architekturvorschlag</h2>
+    <h2>3. IM-4-Wissenspool und privater Austausch: Architekturvorschlag</h2>
     <div class="note"><strong>Geplant, noch nicht implementiert:</strong> Es gibt keinen Shared-Brain-Konnektor,
-      keine automatische Verbindung, Übernahme oder Veröffentlichung von Wissen. Das folgende Modell dient der Abstimmung.</div>
+      keinen Vermittlungsdienst, privaten Eingang oder Austauschübersicht. Das folgende Modell dient der Abstimmung;
+      ein Agent kann allein keine vertrauliche Zustellung garantieren.</div>
     <div class="diagram">
-      <p class="label future-label">Vorschlag · getrennte Rechtebereiche</p>
+      <p class="label future-label">Weg A · Gemeinsamer IM-4-Pool – Vorschlag</p>
       <div class="flow">
-        <div class="node private"><strong>Persönlicher Vault</strong>privat; Auswahl und Prüfung vor Weitergabe</div>
+        <div class="node private"><strong>Dein 2brain</strong>Inhalt auswählen und Freigabe bestätigen</div>
         <div class="arrow" aria-hidden="true">→</div>
-        <div class="node future"><strong>Vorschlags-Branch</strong>im passenden Wissensrepo</div>
+        <div class="node future"><strong>Branch + Merge Request</strong>im gemeinsamen Wissensrepo</div>
         <div class="arrow" aria-hidden="true">→</div>
-        <div class="node future"><strong>Merge Request</strong>Prüfung und Freigabe</div>
-        <div class="arrow" aria-hidden="true">→</div>
-        <div class="node future"><strong>Wissensrepo / main</strong>von Berechtigten lesbar</div>
+        <div class="node future"><strong>IM-4-Pool / main</strong>nach Prüfung für Berechtigte lesbar</div>
       </div>
-      <p>Das Plugin-Repo ist davon getrennt: <strong>Plugin-Verbesserungen</strong> gehen ins Plugin-Repo;
-        ausgewählte <strong>Wissensinhalte</strong> gehören künftig ins jeweilige Wissensrepo.</p>
+      <p>Andere übernehmen ausgewählte Inhalte freiwillig in ihr 2brain. Plugin-Feedback gehört ins getrennte Plugin-Repo.
+        Der Pool ist intern für Berechtigte, nicht öffentlich im Internet.</p>
+      <p class="label future-label">Weg B · Privat an eine Person – Vorschlag</p>
       <div class="flow">
-        <div class="node future"><strong>Freigegebenes Wissensrepo</strong>gemeinsame Quelle</div>
+        <div class="node private"><strong>Dein 2brain + Agent</strong>Datei und Person auswählen; Vorschau bestätigen</div>
         <div class="arrow" aria-hidden="true">→</div>
-        <div class="node future"><strong>Person A · Brain</strong>gezielt und freiwillig übernehmen</div>
-        <div class="node future"><strong>Person B · Brain</strong>gezielt und freiwillig übernehmen</div>
+        <div class="node future"><strong>Vermittlungsdienst</strong>Identität und Rechte serverseitig prüfen</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node future"><strong>Privater Eingang</strong>nur für autorisierte empfangende Person</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node private"><strong>Anderes 2brain</strong>ansehen, übernehmen oder ablehnen</div>
       </div>
-      <p>Die Verbindung und Übernahme sind Bestandteil des Vorschlags, keine vorhandene Synchronisation.</p>
+      <p>Kein zusätzliches Repo pro privatem Austausch vorgesehen. Ein Agent erleichtert die Bedienung,
+        ersetzt aber nicht die sichere Ablage und Zugriffskontrolle des Dienstes.</p>
     </div>
     <div class="grid">
-      <div class="step"><h3>1 · Ziel auswählen</h3><p>Breit intern lesbares Repo oder separates, eingeschränktes Team-Repo.
-        Klassifizierung und Mitgliederrechte vorab prüfen.</p></div>
-      <div class="step"><h3>2 · Vorschlagen</h3><p>Pro zusammengehöriger Änderung einen eigenen Branch im gewählten Repo anlegen;
-        nur freigegebene Inhalte dorthin pushen.</p></div>
-      <div class="step"><h3>3 · Prüfen</h3><p>Merge Request gegen dessen <code>main</code> öffnen. Berechtigte prüfen Inhalt und Ziel.</p></div>
-      <div class="step"><h3>4 · Nutzen</h3><p>Nach dem Merge können Berechtigte das Repo lesen. Eine individuelle Übernahme
-        ins eigene Brain wäre eine zukünftige, bestätigungspflichtige Funktion.</p></div>
+      <div class="step"><h3>Personenwahl</h3><p>Geplant: verlässliche IM-4-Mitgliederquelle und eindeutige Konto-ID.
+        TFS-Anzeigenamen und Work Items sind kein vollständiger Mitglieder- oder Identitätsnachweis.</p></div>
+      <div class="step"><h3>Privat prüfen</h3><p>Absender bestätigt die Vorschau. Empfangende melden sich an und entscheiden
+        über die Übernahme; beim Ablehnen war der Inhalt zur Prüfung bereits sichtbar.</p></div>
+      <div class="step"><h3>Übersicht im 2brain</h3><p>Geplant: dauerhafte Übersicht über Eingang, Ausgang und Poolbeiträge
+        mit offen, angesehen, übernommen, abgelehnt, abgelaufen oder fehlgeschlagen.</p></div>
+      <div class="step"><h3>Status und Betrieb</h3><p>Der Dienst wäre verbindliche Statusquelle. Eine lokale Kopie muss
+        Offline-Stand kennzeichnen. Hosting, Berechtigungen und Aufbewahrung sind abzustimmen.</p></div>
     </div>
   </section>
 
@@ -126,17 +131,20 @@
       <tbody>
         <tr><td>Persönlicher Vault</td><td>Personen und Programme mit Zugriff auf Speicherort und Gerät.</td>
           <td>Private Notizen; Freigabe ist eine separate bewusste Entscheidung.</td></tr>
-        <tr><td>Breites internes Wissensrepo <em>(Vorschlag)</em></td><td>Alle durch GitLab für dieses Projekt Berechtigten.</td>
-          <td>Nur für diesen gesamten Leserkreis freigegebenes Wissen; nicht automatisch öffentlich im Internet.</td></tr>
-        <tr><td>Eingeschränktes Team-Repo <em>(Vorschlag)</em></td><td>Nur die über GitLab tatsächlich berechtigten Personen und Gruppen.</td>
-          <td>Wissen, das ausschließlich für diesen überprüften Kreis freigegeben ist.</td></tr>
+        <tr><td>IM-4-Wissenspool <em>(Vorschlag)</em></td><td>Alle tatsächlich für das GitLab-Projekt Berechtigten.</td>
+          <td>Nur für diesen Leserkreis freigegebenes Wissen; nicht öffentlich im Internet.</td></tr>
+        <tr><td>Privater Eingang <em>(Vorschlag)</em></td><td>Nur serverseitig autorisierte Empfänger; Betreiberzugriffe und
+          Absenderrechte müssen festgelegt werden.</td><td>Ausgewählte private Vorschläge, keine Repos pro Austausch.</td></tr>
         <tr><td>Plugin-Repo</td><td>Die dort berechtigten Personen.</td><td>Plugin-Code und bereinigte Verbesserungsvorschläge, keine privaten Vault-Inhalte.</td></tr>
       </tbody>
     </table></div>
     <p><strong>Wichtig:</strong> GitLab-Projektrechte, geerbte Gruppenrechte und Sichtbarkeit vorab prüfen.
       Ein Ordner, Tag oder Branch ist keine verlässliche Geheimhaltungsgrenze. Wer ein Repo lesen darf,
       kann grundsätzlich auch Branches und Historie lesen. Geschützte Branches begrenzen Änderungen, nicht den Lesezugriff.
-      Für verschiedene Leserkreise getrennte private Projekte mit passenden Mitgliedschaften verwenden.</p>
+      Private Vorschläge gehören nicht in einen Branch des gemeinsamen Pools.</p>
+    <p>Ein späterer Dienst muss Zugriffe pro Vorschlag erzwingen. Identitätsanbieter, Betreiber, Hosting,
+      Verschlüsselung, Schlüsselverwaltung, Aufbewahrung und Datenschutzfreigaben sind offen. Ein Widerruf kann
+      künftigen Zugriff einschränken, nicht zuverlässig bereits kopierte Inhalte zurückholen.</p>
     <p>Keine Zugangsdaten, personenbezogenen oder anderweitig nicht freigegebenen Inhalte in Vorschläge übernehmen.
       Ein späteres Löschen aus einer Datei entfernt einen Inhalt nicht zuverlässig aus der Git-Historie.</p>
   </section>

@@ -35,5 +35,8 @@ def test_offline_overview_sections_and_navigation():
     assert not page.external
     assert "Geplant, noch nicht implementiert" in text
     assert "keinen Shared-Brain-Konnektor" in text
-    assert "keine automatische Verbindung" in text
+    assert "Vermittlungsdienst" in text and "Privater Eingang" in text
+    assert "Kein zusätzliches Repo pro privatem Austausch" in text
+    assert "Übersicht im 2brain" in text and "Offline-Stand" in text
+    assert "Anzeigenamen und Work Items sind kein vollständiger" in text
     assert "Geschützte Branches begrenzen Änderungen, nicht den Lesezugriff" in text

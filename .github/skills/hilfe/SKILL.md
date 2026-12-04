@@ -16,7 +16,7 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
   Befehle im Chat
   setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
   update                gen-stack und brain nach Bestätigung aktualisieren
-  uebersicht            Grafische Übersicht und geplante Shared-Brain-Architektur
+  uebersicht            Grafik: IM-4-Pool und privater Austausch als Architekturvorschlag
   quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
   devops-dashboard      Lokale Azure-DevOps-Arbeitsübersicht im Browser
   feedback              gen-stack-Verbesserung als Merge Request einreichen
@@ -42,3 +42,6 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
 
   Software-Projekte: eigenes Plugin software-plugin
 ```
+
+**Noch nicht verfügbar:** Gemeinsamer IM-4-Wissenspool, privater Vermittlungsdienst, Austauschübersicht
+und Teilen-Skill sind ein Vorschlag; `/uebersicht` zeigt die Planung, sendet aber kein Wissen.

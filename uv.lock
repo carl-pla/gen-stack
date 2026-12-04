@@ -345,7 +345,7 @@ wheels = [
 
 [[package]]
 name = "gen-stack"
-version = "0.9.9"
+version = "0.9.10"
 source = { editable = "." }
 
 [package.optional-dependencies]

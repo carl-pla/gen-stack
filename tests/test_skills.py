@@ -52,6 +52,14 @@ def test_uebersicht_skill_is_available_and_marks_shared_brain_as_proposed():
     assert set(skill.ziele) == {"plugin", "repo"}
     assert "docs/uebersicht.html" in skill.text
     assert "Architekturvorschlag" in skill.text
+    assert "Vermittlungsdienst" in skill.text and "nicht implementiert" in skill.text
+    assert "/gen-stack:uebersicht" in skillgen.render(skill, "plugin")
+
+
+def test_hilfe_explains_planned_exchange_is_not_available():
+    skill = next(s for s in SOURCES if s.name == "hilfe")
+    assert "IM-4-Wissenspool" in skill.text and "nicht verfügbar" in skill.text
+    assert "sendet aber kein Wissen" in skill.text
     assert "/gen-stack:uebersicht" in skillgen.render(skill, "plugin")
 
 

@@ -1,6 +1,6 @@
 {
   "name": "gen-stack",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "description": "2brain (Obsidian-Vault, PARA) für Agents: brain-CLI mit einstellbaren Guardrails, Setup/Onboarding, Outlook und Teams über Microsoft Graph (nur lesen), MCP für Copilot in VS Code.",
   "author": {
     "name": "Carl Placek"
