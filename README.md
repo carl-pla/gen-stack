@@ -132,11 +132,10 @@ uv run brain policy init --edit --quelle-an azdevops --devops-url "https://serve
 
 Bei Neueinrichtung ohne vorhandene Policy stattdessen `--vault "<Vaultpfad>"` ohne `--edit`
 verwenden. Der Vault wird vom Dashboard nicht gelesen. Collection bei Cloud-Instanzen weglassen.
-Ohne explizit freigegebene Profile oder Abteilungen startet die Übersicht nicht:
+Die Dashboard-Abteilung `DI AUT SP SYS IM 4` muss ausdrücklich freigegeben sein:
 
 ```powershell
-uv run brain policy init --edit --add-devops-person "<exakter Anzeigename>"
-uv run brain policy init --edit --add-devops-abteilung "<vollständiger Klammerwert A>" --add-devops-abteilung "<vollständiger Klammerwert B>"
+uv run brain policy init --edit --add-devops-abteilung "DI AUT SP SYS IM 4"
 uv run brain devops profile
 uv run brain devops abteilungen
 uv run brain policy apply
@@ -153,15 +152,18 @@ Gleichheit des vollständigen Klammerwerts. WIQL `CONTAINS '(<Klammerwert>)'` di
 fremde Treffer werden lokal ausgeschlossen. Es gibt keine Namens-/Organisations- oder TM/IM-Aliasse.
 Alle aktuellen zugewiesenen Anzeigenamen der freigegebenen Abteilungen werden bei jedem Abruf
 neu berücksichtigt, nicht aus einer gespeicherten Accountliste. Die konkreten gewünschten
-Klammerwerte trägt der Benutzer ausschließlich lokal ein. Profile und Abteilungen werden vereinigt,
-Work Items nach ID dedupliziert. Historische Trefferzahlen werden nicht zugesichert.
+Klammerwerte trägt der Benutzer ausschließlich lokal ein. Das Dashboard fragt ausschließlich
+`DI AUT SP SYS IM 4` ab; andere freigegebene Abteilungen und Einzelprofile werden nicht abgefragt.
+Work Items werden nach ID dedupliziert. Historische Trefferzahlen werden nicht zugesichert.
 Bei 20.000 Query-Treffern oder ungültigen/unvollständigen Batch-Antworten scheitert der Abruf.
 Policy-Freigaben werden vor dem Abruf und bei jeder Anzeige geprüft.
 
 Im Chat führt `/gen-stack:devops-dashboard` (Claude-Plugin) beziehungsweise
 `/devops-dashboard` (Copilot im gen-stack-Klon) durch den Start. Alternativ mit
 `uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
-`--port 8766`. Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
+`--port 8766`. Der Scope ist für alle Nutzer auf `DI AUT SP SYS IM 4` beschränkt; ohne
+entsprechende lokale Freigabe startet das Dashboard nicht. Andere Policy-Freigaben bleiben unverändert.
+Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
 Link und Originalstatus, einschließlich geschlossener Items. Statusanzahlen beziehen sich auf
 die abgefragten Items; es gibt keine geschätzten Fortschrittsprozente. Abrufe verwenden das
 konfigurierte Projekt und den vorhandenen Keyring-Zugang. API-Serverlimits können einen Abruf

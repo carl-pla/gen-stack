@@ -13,7 +13,10 @@ from urllib.parse import urlsplit
 
 from brain import policy as pol
 from brain import quellen
+from brain.quellen.azdevops import matches_department
 from brain.vault import BrainError
+
+DASHBOARD_DEPARTMENT = "DI AUT SP SYS IM 4"
 
 
 def next_refresh(now: datetime) -> datetime:
@@ -64,6 +67,7 @@ def render(groups: list[tuple[str, list[dict]]], updated: datetime) -> str:
         )
     body = "".join(sections)
     stamp = updated.strftime("%d.%m.%Y %H:%M")
+    scope = f"Abteilung: {_text(DASHBOARD_DEPARTMENT)}"
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="refresh" content="300"><title>Work-Item-Übersicht</title>
@@ -88,22 +92,31 @@ li {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem
   padding: .75rem 0; border-top: 1px solid #d6e0df; overflow-wrap: anywhere; }}
 a {{ color: #005eaa; }}
 </style></head><body><header><h1>Work-Item-Übersicht</h1>
-<p>Freigegebener Scope · Stand: {stamp} · Status im Original</p></header>
+<p>{scope} · Stand: {stamp} · Status im Original</p></header>
 <main>{body}</main></body></html>"""
 
 
 def load_groups() -> tuple[pol.Quelle, list[tuple[str, list[dict]]]]:
     policy = pol.load()
     policy.require("quelle_azdevops")
-    if not policy.azdevops.personen and not policy.azdevops.abteilungen:
-        raise BrainError("Keine Azure-DevOps-Profile oder Abteilungen lokal freigegeben.", 2)
-    if policy.azdevops.abteilungen:
-        policy.require("quelle_azdevops_abteilungen")
+    policy.require("quelle_azdevops_abteilungen")
+    selected = next(
+        (
+            value
+            for value in policy.azdevops.abteilungen
+            if pol.normalize_department(value) == pol.normalize_department(DASHBOARD_DEPARTMENT)
+        ),
+        None,
+    )
+    if selected is None:
+        raise BrainError(f"Dashboard-Abteilung {DASHBOARD_DEPARTMENT} nicht lokal freigegeben.", 2)
     client = quellen.client("azdevops", policy)
     items = {}
 
     def collect(rows: list[dict]) -> None:
         for item in rows:
+            if not matches_department(item["zugewiesen"], selected):
+                raise BrainError("Work Item außerhalb der freigegebenen Dashboard-Abteilung.")
             previous = items.get(item["id"])
             if previous is not None and previous != item:
                 raise BrainError("Work Item während des Abrufs geändert; bitte erneut starten.")
@@ -112,18 +125,13 @@ def load_groups() -> tuple[pol.Quelle, list[tuple[str, list[dict]]]]:
     def require_current_scope() -> None:
         current = pol.load()
         current.require("quelle_azdevops")
-        if policy.azdevops.abteilungen:
-            current.require("quelle_azdevops_abteilungen")
+        current.require("quelle_azdevops_abteilungen")
         if current.azdevops != policy.azdevops:
             raise BrainError("Azure-DevOps-Policy wurde während des Abrufs geändert.", 2)
 
-    for name in policy.azdevops.personen:
-        require_current_scope()
-        collect(client.profil_uebersicht(name))
-    for department in policy.azdevops.abteilungen:
-        require_current_scope()
-        collect(client.abteilungs_uebersicht(department, policy))
-    grouped = {name: [] for name in policy.azdevops.personen}
+    require_current_scope()
+    collect(client.abteilungs_uebersicht(selected, policy))
+    grouped = {}
     for item in items.values():
         grouped.setdefault(item["zugewiesen"], []).append(item)
     groups = sorted(grouped.items(), key=lambda pair: pair[0].casefold())
@@ -153,8 +161,7 @@ class Dashboard:
     def current_page(self) -> str:
         policy = pol.load()
         policy.require("quelle_azdevops")
-        if self.config is not None and self.config.abteilungen:
-            policy.require("quelle_azdevops_abteilungen")
+        policy.require("quelle_azdevops_abteilungen")
         with self.lock:
             if self.config != policy.azdevops or self.page is None:
                 raise BrainError("Übersicht nicht verfügbar; Policy oder Abruf prüfen.", 2)

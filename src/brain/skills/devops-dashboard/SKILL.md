@@ -7,7 +7,9 @@ ziele: plugin, repo
 
 # Azure-DevOps-Dashboard
 
-Das Dashboard zeigt die für die bestehende Policy freigegebenen Azure-DevOps-Work-Items lokal im Browser. Es liest Daten nur über `brain`; keine Items, Profile, Tokens oder Policy-Einstellungen ändern.
+Das Dashboard zeigt ausschließlich Azure-DevOps-Work-Items der Abteilung `DI AUT SP SYS IM 4`
+lokal im Browser. Die Abteilung muss in der persönlichen Policy freigegeben sein. Es liest Daten nur
+über `brain`; keine Items, Profile, Tokens oder Policy-Einstellungen ändern.
 
 1. `brain --version` prüfen. Fehlt die CLI oder unterstützt sie das Dashboard nicht, auf `{{CMD}}setup` beziehungsweise `{{CMD}}update` verweisen und abbrechen.
 2. `brain policy show` und `brain secret status azdevops` ausführen. Fehler oder fehlende Freigaben beziehungsweise Zugang offen melden. Keine Tokens erfragen, anzeigen oder eingeben und keine Policy ungefragt ändern. Für die Einrichtung auf `{{CMD}}setup quellen` verweisen.
