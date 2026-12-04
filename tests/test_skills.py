@@ -39,6 +39,22 @@ def test_setup_intro_hilfe_exist_for_copilot():
     assert {"setup", "intro", "hilfe"} <= names
 
 
+def test_setup_requires_preview_and_confirmation_for_existing_vault():
+    skill = next(s for s in SOURCES if s.name == "setup")
+    assert "brain setup vault" in skill.text and "--dry-run" in skill.text
+    assert "Bestehende Struktur beibehalten" in skill.text
+    assert "vor dem tatsächlichen Anlegen ausdrücklich" in skill.text
+    assert "nicht automatisch unterstützt" in skill.text
+
+
+def test_uebersicht_skill_is_available_and_marks_shared_brain_as_proposed():
+    skill = next(s for s in SOURCES if s.name == "uebersicht")
+    assert set(skill.ziele) == {"plugin", "repo"}
+    assert "docs/uebersicht.html" in skill.text
+    assert "Architekturvorschlag" in skill.text
+    assert "/gen-stack:uebersicht" in skillgen.render(skill, "plugin")
+
+
 def test_update_skill_is_available_for_both_clients():
     skill = next(s for s in SOURCES if s.name == "update")
     assert set(skill.ziele) == {"plugin", "repo"}

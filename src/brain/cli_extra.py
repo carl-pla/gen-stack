@@ -82,10 +82,23 @@ def cmd_policy_apply(args: argparse.Namespace) -> int:
 
 
 def cmd_setup_vault(args: argparse.Namespace) -> int:
-    created, skipped = setup.setup_vault(Path(args.ziel), args.name or "")
+    created, skipped = setup.setup_vault(Path(args.ziel), args.name or "", apply=not args.dry_run)
     target = Path(args.ziel).expanduser().resolve()
     if args.json:
-        _print_json({"vault": str(target), "angelegt": created, "uebersprungen": skipped})
+        if args.dry_run:
+            _print_json({
+                "vault": str(target), "trockenlauf": True,
+                "wuerde_anlegen": created, "uebersprungen": skipped,
+            })  # fmt: skip
+        else:
+            _print_json({"vault": str(target), "angelegt": created, "uebersprungen": skipped})
+        return 0
+    if args.dry_run:
+        print(f"Vault: {target}\nTrockenlauf: {len(created)} Dateien würden angelegt:")
+        print("\n".join(f"  + {s}" for s in created))
+        if skipped:
+            print(f"• {len(skipped)} schon vorhanden, würden übersprungen:")
+            print("\n".join(f"  - {s}" for s in skipped))
         return 0
     print(f"Vault: {target}\n✓ {len(created)} Dateien angelegt")
     if skipped:
@@ -358,6 +371,7 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p = ssub.add_parser("vault", parents=[common], help="neuen Vault aus der Vorlage anlegen")
     p.add_argument("ziel")
     p.add_argument("--name", help="Vorname für Begrüßung und AGENTS.md")
+    p.add_argument("--dry-run", action="store_true", help="nur geplante Dateien anzeigen")
     p.set_defaults(func=cmd_setup_vault)
     p = ssub.add_parser(
         "slidev",

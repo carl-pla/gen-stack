@@ -22,6 +22,156 @@ Das Repo enthält:
 - **Vault-Vorlage** (`src/brain/templates/vault/`): PARA-Ordner, Vorlagen, MOCs, Dashboard, `AGENTS.md`,
   Copilot-Dateien und `vault_checks.py`.
 
+## Für Einsteiger: Was macht gen-stack?
+
+gen-stack verbindet deinen persönlichen Notizordner mit einem Agenten. Du kannst Fragen zu deinem Wissen stellen,
+neue Rohnotizen sammeln und ausdrücklich freigegebene Quellen einzeln lesen. Der Agent soll dabei nicht selbst
+entscheiden, alle verfügbaren Daten einzusammeln oder zu teilen.
+
+| Begriff | Einfach erklärt |
+|---|---|
+| **Plugin** | Sammlung von Anleitungen (Skills) und Rollen für deinen Agenten. |
+| **Skill** | Ein gezielt aufgerufener Ablauf, z. B. `/setup` oder `/quellen-import`. |
+| **Vault / 2brain** | Dein persönlicher Ordner mit Markdown-Notizen; Obsidian ist optional. |
+| **brain** | Das lokale Kommandozeilenprogramm, das den Vault und freigegebene Quellen anspricht. |
+| **Policy / Guardrails** | Deine lokalen Einstellungen, was `brain` und der Agent tun dürfen. |
+| **MCP** | Eine standardisierte Schnittstelle, über die z. B. Copilot `brain`-Funktionen aufrufen kann. |
+| **Inbox** | Eingang für neue, noch nicht einsortierte Notizen. |
+| **MOC** | „Map of Content“: eine Notiz als Inhaltsverzeichnis zu einem Thema. |
+| **Repository (Repo)** | Ein versionierter Ordner in Git, z. B. ein Plugin- oder Wissensrepo. |
+| **Branch / Merge Request (MR)** | Ein separater Änderungszweig / ein Vorschlag, ihn nach Prüfung zu übernehmen. |
+
+### Grafische Übersicht
+
+Im Plugin `/gen-stack:uebersicht` bzw. im geöffneten gen-stack-Klon `/uebersicht` aufrufen. Die
+[grafische Übersichtsseite](docs/uebersicht.html) kann auch als lokale HTML-Datei im Browser geöffnet werden;
+sie braucht keinen Server und lädt keine externen Ressourcen. Wird sie in GitLab nur als Quelltext angezeigt,
+die Datei aus dem Klon bzw. installierten Plugin lokal öffnen. Die Mermaid-Diagramme unten bieten dieselbe
+Orientierung direkt in einer Markdown-Ansicht mit Mermaid-Unterstützung.
+
+```mermaid
+flowchart LR
+  U["Du: Frage / Auswahl"] --> A["Agent + Skill"]
+  A --> B["brain-CLI / MCP"]
+  P["Deine Policy"] --> B
+  B --> V["Persönlicher Vault"]
+  B --> Q["Einzeln freigegebene Quellen"]
+  Q -. "ausgewählt und bestätigt" .-> I["00_Inbox"]
+  I --> V
+```
+
+**Heute:** Zugriff nur nach individueller Freigabe und mit den Rechten des jeweiligen Kontos; keine automatische
+Massenübernahme. Die Policy schützt die gen-stack-Werkzeuge, ersetzt aber keine Betriebssystemrechte,
+GitLab-Berechtigungen oder die Regeln deiner Organisation. Der Agent und das verwendete Sprachmodell sehen die
+Inhalte, die du zur Verarbeitung freigibst.
+
+### Die Standardstruktur im Vault
+
+```text
+2brain/
+├── Home.md                 Einstieg, Links zu MOCs
+├── 00_Inbox/               neue Rohnotizen
+├── 01_Projekte/            Vorhaben mit Ziel und Ende
+├── 02_Bereiche/            dauerhafte Aufgaben und Netzwerk
+├── 03_Wissen/              Konzepte und wiederverwendbares Wissen
+├── 04_Archiv/              abgeschlossene Inhalte
+├── 05_Journal/             zeitbezogene persönliche Notizen
+└── 99_Meta/                MOCs, Vorlagen, Dashboards und Systemdateien
+```
+
+Das ist die **Standardvorlage**, keine Aufforderung, vorhandene Ordner umzubenennen. Im Setup kannst du einen
+bestehenden Vault beibehalten oder nach Vorschau und Bestätigung fehlende Standarddateien ergänzen. Vorschau ohne
+Schreibzugriff: `brain setup vault "<pfad>" --dry-run`. Sie listet geplante und vorhandene Vorlagendateien; sie
+prüft nicht, ob spätere Schreibvorgänge überall möglich sind. Das eigentliche `brain setup vault` legt fehlende
+Dateien an und überschreibt vorhandene Dateien nicht. `brain policy apply` kann gesondert Einstellungen und
+verwaltete Abschnitte im Vault ändern; auch dafür vorher zustimmen.
+
+**Grenze:** Funktionen wie die Inbox erwarten feste Pfade wie `00_Inbox`. Ein eigenes abweichendes Ordnerschema
+wird noch nicht automatisch auf diese Pfade abgebildet. Wenn die Struktur unverändert bleiben soll und benötigte
+Pfade fehlen, ist ein separater Standard-Vault eine Möglichkeit; die fehlenden Funktionen werden offen gemeldet.
+
+### Typische Arbeitsabläufe und Dashboards
+
+| Wunsch | Ablauf | Ergebnis / Grenze |
+|---|---|---|
+| Einrichten | `/gen-stack:setup` oder `/setup` | Pfad, Struktur, Schreibrechte und optionale Quellen bewusst wählen. |
+| Im eigenen Wissen suchen | Frage im Chat; ggf. `/gen-stack:brain` bzw. `/fragen` im Copilot-Vault | Relevante Stellen gezielt suchen und lesen, statt den ganzen Vault zu laden. |
+| Eine Rohnotiz festhalten | `brain inbox add` oder Agenten fragen | Neue Datei in `00_Inbox`, nur bei erlaubtem Schreibmodus. |
+| Inbox aufräumen | `/gen-stack:inbox-einsortieren` bzw. `/inbox-einsortieren` im Copilot-Vault | Vorschlag und Trockenlauf; tatsächliche Änderung nach Freigabe und Policy. |
+| GitLab, TFS oder Fluid Topics | `/gen-stack:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
+| Mail / Teams | `/gen-stack:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
+| DevOps-Übersicht | `/gen-stack:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
+| Quellen-Dashboard | `99_Meta/Dashboards/Dashboard Quellen.md` im Vault | Persönliche Markdown-Übersicht für ausgewählte Einträge; kein Live-Dashboard und kein automatischer Abgleich. |
+| Netzwerk-Dashboard | `99_Meta/Dashboards/Dashboard Netzwerk.md` im Vault | Markdown-Vorlage für Kontakte und Follow-ups; kein automatischer Datenabruf. |
+| Präsentation | `/gen-stack:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
+| Plugin verbessern | `/gen-stack:feedback` bzw. `/feedback` | Bereinigter Vorschlag und separater Branch/MR **im Plugin-Repo**, nicht Wissensfreigabe. |
+| Hilfe / Update | `/gen-stack:hilfe`, `/gen-stack:intro`, `/gen-stack:update` bzw. ohne Präfix im Repo | Befehle nachschlagen, Einstieg und Update nach Bestätigung. |
+
+Die `brain`- und Inbox-Skills sind im Claude-Plugin direkt verfügbar; im Copilot-Vault gibt es entsprechende
+Prompts und MCP-Werkzeuge. Ein Skill ist eine Anleitung, die CLI und die tatsächlichen Quellberechtigungen
+setzen die technischen Grenzen.
+
+## Gemeinsames Wissensrepo: Architekturvorschlag
+
+> **Noch nicht implementiert:** Ein Shared-Brain-Konnektor, automatisches Verbinden, Verteilen oder Übernehmen
+> von Wissen und ein Dashboard für Wissens-MRs existieren derzeit nicht. Dieses Kapitel und die grafische
+> Seite zeigen ein Modell zur Besprechung, keine bereits verfügbaren Befehle.
+
+### Was wäre wo?
+
+```mermaid
+flowchart LR
+  PA["Person A: persönlicher Vault"] -. "bewusst ausgewähltes Wissen" .-> BR["Vorschlags-Branch im Ziel-Wissensrepo"]
+  BR -. "MR und Prüfung" .-> W["Wissensrepo: main"]
+  W -. "geplant: einzeln auswählen" .-> PA
+  W -. "geplant: einzeln auswählen" .-> PB["Person B: persönlicher Vault"]
+  WT["Separates Team-Wissensrepo"] -. "nur für Berechtigte" .-> PT["Team-Brains"]
+  PL["Plugin-Repo: Code und Skills"] --> PF["Plugin-Feedback-MR"]
+```
+
+Gestrichelte Pfeile stehen für den **Vorschlag**, nicht für eine bereits vorhandene Synchronisation. Jede Person
+würde selbst entscheiden, welche freigegebenen Inhalte sie übernimmt; eine Verbindung zu einem Repo würde nicht
+automatisch private Notizen veröffentlichen. Trennung von Plugin-Code und Wissen verhindert, dass ein
+Plugin-Feedback versehentlich als Wissensfreigabe behandelt wird.
+
+| Speicherort | Vorgesehener Inhalt | Wer darf lesen? |
+|---|---|---|
+| Persönlicher Vault | Eigene Notizen und Rohmaterial | Wer Zugriff auf den tatsächlichen Speicherort und das Gerät hat. |
+| Plugin-Repo | Code, Skills, Dokumentation und bereinigtes Plugin-Feedback | Die dafür in GitLab berechtigten Personen. |
+| Breites internes Wissensrepo **(Vorschlag)** | Für den gesamten internen Leserkreis freigegebenes Wissen | Alle für dieses GitLab-Projekt berechtigten Personen. „Intern verfügbar“ bedeutet nicht öffentlich im Internet. |
+| Eingeschränktes Team-Wissensrepo **(Vorschlag)** | Wissen nur für einen kleineren genehmigten Personenkreis | Nur tatsächlich berechtigte GitLab-Mitglieder und Gruppen. |
+
+### Wie würde eine Änderung geteilt?
+
+1. **Ziel und Leserkreis wählen.** Für Wissen zuerst anhand der Informationsklassifizierung entscheiden,
+   welches Wissensrepo passend ist. Für eine Plugin-Erweiterung das Plugin-Repo wählen, nicht das Wissensrepo.
+2. **Rechte prüfen.** Projekt-Sichtbarkeit, Mitglieder, geerbte Gruppenrechte und gegebenenfalls Gastzugriffe
+   mit der zuständigen Stelle prüfen. Inhalt nur teilen, wenn **alle** dort Leseberechtigten ihn sehen dürfen.
+3. **Branch anlegen.** Für eine zusammengehörige Änderung im passenden Repo einen eigenen Branch,
+   z. B. `vorschlag/thema`, vom aktuellen `main` erstellen. Für getrennte Inhalte oder unterschiedliche
+   Leserkreise separate Branches **in den jeweils passenden Repos** verwenden.
+4. **Prüfen und pushen.** Nur explizit freigegebene Inhalte prüfen und in den Branch **dieses Ziel-Repos**
+   pushen. Nie ungeprüft den ganzen persönlichen Vault oder Tokens übernehmen.
+5. **MR stellen.** Im gleichen Repo einen Merge Request vom Vorschlags-Branch nach `main` öffnen. Berechtigte
+   prüfen Inhalt, Quellen, Ziel und Freigabe. Der Merge erfolgt erst nach deren Entscheidung.
+6. **Gezielt nutzen.** Nach einem Merge können Projektberechtigte die Inhalte lesen. Eine Übernahme ins persönliche
+   Brain wäre eine spätere, nutzerbestätigte Funktion – sie geschieht heute nicht automatisch.
+
+### Wissen nur für bestimmte Personen
+
+- **Trenne Leserkreise durch getrennte private GitLab-Projekte.** Ein einzelnes Projekt für alle und ein separates
+  Team-Projekt für einen engeren Kreis sind einfacher zu prüfen als gemischte Inhalte.
+- Ein Ordnername, Tag, verschachtelter Pfad oder separater Branch ist **keine verlässliche Leseschranke**. Wer ein
+  Projekt lesen darf, kann grundsätzlich auch dessen Branches und Git-Historie lesen. Geschützte Branches regeln
+  Änderungen, nicht die Vertraulichkeit von Inhalten.
+- GitLab-Rechte können über Gruppen vererbt werden; auch MR-Inhalte, Forks, CI-Artefakte und Kopien müssen zum
+  vorgesehenen Leserkreis passen. Die konkrete GitLab-Konfiguration und Organisationsrichtlinien prüfen.
+- Einmal gepushte sensible Inhalte werden durch späteres Löschen einer Datei nicht zuverlässig aus Historie,
+  Caches oder Kopien entfernt. Keine Passwörter, PATs, fremden privaten Notizen oder nicht freigegebenen
+  personenbezogenen Daten pushen. Im Zweifel zuerst die zuständige Sicherheits- bzw. Datenschutzstelle fragen.
+- Die persönliche gen-stack-Policy ersetzt die Zugriffskontrolle auf dem GitLab-Server nicht. Zugriffe und
+  Freigaben eines späteren Konnektors müssten zusätzlich technisch geprüft und getestet werden.
+
 ## Idee
 
 - **Der Vault ist die Wahrheit, der Agent bekommt ihn auf Abruf:** `brain search` → `brain read`, statt alles in
@@ -105,9 +255,11 @@ code ~/2brain          # MCP-Server "brain" in .vscode/mcp.json starten, siehe d
 
 **Wissensquellen** (nur lesen, je einzeln freizugeben): GitLab (`brain gitlab`), Azure DevOps / TFS mit deinen
 Work Items (`brain devops`) und Fluid Topics (`brain ft`), dieselben Funktionen auch als MCP-Tools für Copilot.
-Bei TFS sind fremde Work Items nur über explizit lokal freigegebene `AssignedTo`-Profile abfragbar:
+Für personenbezogene Listen fremder TFS-Work-Items sind explizit lokal freigegebene `AssignedTo`-Profile nötig:
 `brain devops profile` zeigt diese Liste, `brain devops personen` sucht begrenzt in Projekt-Teams. Ein Profil ist
 kein Login als diese Person; die API verwendet weiterhin das PAT des angemeldeten Users und dessen Berechtigungen.
+Ein direkter Einzelabruf über `brain devops item <id>` folgt dagegen den TFS-Rechten des PAT und der
+Quellfreigabe, nicht dieser Profil-Allowlist. Die Dashboard-Detailansicht prüft zusätzlich ihren IM-4-Scope.
 Entra-OAuth unterstützt Azure DevOps Server/TFS nicht
 (siehe [Microsoft-Dokumentation](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/oauth?view=azure-devops)).
 Einrichten mit `/setup quellen`, gezielt in `00_Inbox/` importieren mit `/quellen-import` (mit Dublettenprüfung
@@ -240,7 +392,8 @@ Dazu: gesperrte Ordner (`Passwörter/` immer), Websuche an/aus, Outlook/Teams je
 
 ## Die CLI
 
-Jeder Befehl versteht `--json`. Exit-Codes: `0` ok, `1` nichts gefunden oder mehrdeutig, `2` Bedienfehler oder
+Viele Vault- und Policy-Befehle unterstützen `--json`; verfügbare Optionen zeigt `brain <befehl> --help`.
+Exit-Codes: `0` ok, `1` nichts gefunden oder mehrdeutig, `2` Bedienfehler oder
 **durch die Policy gesperrt**.
 
 | Befehl | Zweck | Schreibt? |
@@ -255,7 +408,7 @@ Jeder Befehl versteht `--json`. Exit-Codes: `0` ok, `1` nichts gefunden oder meh
 | `brain m365 mail pull` · `brain m365 teams pull` | als Rohnotizen in `00_Inbox/` (ohne Dubletten) | ab `inbox` |
 | `brain m365 login\|whoami\|logout` | Anmeldung (Device Code) | Token-Cache, verschlüsselt |
 | `brain policy show\|init\|apply` | Guardrails anzeigen, anlegen/ändern, anwenden | Policy, Settings |
-| `brain setup vault <ordner> [--name N]` | Vault aus der Vorlage (überschreibt nie) | neue Dateien |
+| `brain setup vault <ordner> [--name N] [--dry-run]` | Vault aus der Vorlage; Vorschau ohne Schreiben | ohne `--dry-run` neue Dateien |
 | `brain mcp` | MCP-Server (stdio) für Copilot | wie die Policy |
 
 Der Vault-Pfad kommt aus `BRAIN_PATH`, sonst aus `vault` in der Policy.

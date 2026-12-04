@@ -33,6 +33,52 @@ def test_setup_vault_never_overwrites(tmp_path):
     assert (target / "Home.md").read_text(encoding="utf-8") == "meins"
 
 
+def test_setup_vault_dry_run_does_not_create_target(tmp_path, run):
+    target = tmp_path / "v"
+    code, out, err = run("setup", "vault", str(target), "--dry-run", "--json")
+    assert code == 0, err
+    data = json.loads(out)
+    assert data["trockenlauf"] is True
+    assert "Home.md" in data["wuerde_anlegen"]
+    assert data["uebersprungen"] == []
+    assert not target.exists()
+
+
+def test_setup_vault_dry_run_shows_existing_without_writing(tmp_path, run):
+    target = tmp_path / "v"
+    target.mkdir()
+    (target / "Home.md").write_text("meins", encoding="utf-8")
+    code, out, err = run("setup", "vault", str(target), "--dry-run")
+    assert code == 0, err
+    assert "Trockenlauf" in out and "Home.md" in out and "AGENTS.md" in out
+    assert sorted(p.name for p in target.iterdir()) == ["Home.md"]
+    assert (target / "Home.md").read_text(encoding="utf-8") == "meins"
+
+
+def test_setup_vault_preview_matches_subsequent_creation(tmp_path, run):
+    target = tmp_path / "v"
+    target.mkdir()
+    (target / "Home.md").write_text("meins", encoding="utf-8")
+    code, out, err = run("setup", "vault", str(target), "--dry-run", "--json")
+    assert code == 0, err
+    preview = json.loads(out)
+    code, out, err = run("setup", "vault", str(target), "--json")
+    assert code == 0, err
+    actual = json.loads(out)
+    assert preview["wuerde_anlegen"] == actual["angelegt"]
+    assert preview["uebersprungen"] == actual["uebersprungen"]
+    assert "Home.md" in actual["uebersprungen"]
+    assert (target / "Home.md").read_text(encoding="utf-8") == "meins"
+
+
+def test_setup_vault_dry_run_rejects_file_target(tmp_path, run):
+    target = tmp_path / "not-a-directory"
+    target.write_text("unchanged", encoding="utf-8")
+    code, _, err = run("setup", "vault", str(target), "--dry-run")
+    assert code == 2 and "kein Ordner" in err
+    assert target.read_text(encoding="utf-8") == "unchanged"
+
+
 def test_fresh_vault_passes_vault_checks(tmp_path):
     target = tmp_path / "v"
     setup.setup_vault(target, "Alex")

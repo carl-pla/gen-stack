@@ -33,11 +33,21 @@ Bei `rechte`: `brain policy show` zeigen, dann direkt zu Schritt 3 und nur ände
 (`brain policy init --edit …`). Bei `m365`: direkt zu Schritt 6. Bei `quellen`: direkt zu Schritt 5.
 
 ## 2. Vault
+Zeige auf Wunsch die grafische Übersicht unter `das Plugin-Root (zwei Ebenen über dem Ordner dieser SKILL.md)/docs/uebersicht.html`. Erkläre die Standardstruktur
+`00_Inbox`, `01_Projekte`, `02_Bereiche`, `03_Wissen`, `04_Archiv`, `05_Journal`, `99_Meta`.
 Frage: **Neuen Vault anlegen** (empfohlen, z. B. `~/2brain`) oder **bestehenden Obsidian-Ordner nutzen**? Dazu Pfad
-und Vorname.
-- Neu: `brain setup vault "<pfad>" --name "<Vorname>"` (überschreibt nie etwas).
-- Bestehend: `brain setup vault "<pfad>"` ergänzt nur fehlende Vorlagen und listet Übersprungenes. Vorher sagen,
-  dass nichts überschrieben wird.
+und Vorname. Für ein bestehendes Verzeichnis vor jeder Anpassung fragen:
+1. **Bestehende Struktur beibehalten** (Standard): keine Vorlagen und keine Ordner ungefragt ergänzen.
+   Weise darauf hin, dass gen-stack feste Standardpfade wie `00_Inbox` benötigt; ein abweichendes Schema wird
+   nicht automatisch unterstützt. Fehlen benötigte Pfade, eine Ergänzung oder einen separaten neuen Vault anbieten.
+2. **Fehlende Standarddateien ergänzen**: `brain setup vault "<pfad>" --name "<Vorname>" --dry-run` ausführen.
+   Die Liste der geplanten und übersprungenen Dateien zeigen und vor dem tatsächlichen Anlegen ausdrücklich
+   bestätigen lassen. Erst danach `brain setup vault "<pfad>" --name "<Vorname>"` ausführen.
+   Bestehende Dateien werden nicht überschrieben; die vorhandene Struktur wird nicht umbenannt oder verschoben.
+
+Auch bei einem neuen Vault den Pfad und das Anlegen der Standardstruktur bestätigen lassen, dann
+`brain setup vault "<pfad>" --name "<Vorname>"` ausführen. Eine Vorschau ist ebenso mit `--dry-run` möglich.
+Individuelle Umbenennung oder Anpassung fester CLI-Pfade nicht als unterstützt darstellen.
 
 ## 3. Guardrails
 1. **Schreibmodus** (Empfehlung `inbox`):
@@ -57,11 +67,14 @@ brain policy init --vault "<pfad>" --modus <m> --rueckfrage|--no-rueckfrage --ge
 Gibt es schon eine Policy: `--edit` statt neu (nur Angegebenes ändern).
 
 ## 4. Personalisieren und anwenden
-- Frag nach 2–4 Stichpunkten zur Person (Rolle, Team, Themen) und nach Lebensbereichen oder Projekten.
+- Frage vor Personalisierung und Ergänzungen im Vault ausdrücklich nach Zustimmung; bei Ablehnung überspringen.
+  Frag nach 2–4 Stichpunkten zur Person (Rolle, Team, Themen) und nach Lebensbereichen oder Projekten.
   Trage sie in `<vault>/AGENTS.md` unter `## Über mich` und `## Eigene Zuordnungen` ein. Für jeden genannten Bereich
   `02_Bereiche/<Bereich>/` und `99_Meta/MOCs/MOC <Bereich>.md` anlegen und in `MOC Bereiche` und `Home.md`
   verlinken. Danach im Vault `python scripts/vault_checks.py --all`: Es muss ✓ melden.
-- `brain policy apply`: Schreibt die Rechte für Claude Code (`<vault>/.claude/settings.local.json`), den
+- Vor `brain policy apply` erklären und bestätigen lassen, dass dabei Dateien im Vault angelegt oder verwaltete
+  Abschnitte aktualisiert werden. Ohne Zustimmung nicht ausführen und fehlende Einrichtung offen benennen.
+  `brain policy apply`: Schreibt die Rechte für Claude Code (`<vault>/.claude/settings.local.json`), den
   MCP-Server für Copilot (`<vault>/.vscode/mcp.json`) und den Rechte-Block in die Instruktionen.
   Nur auf Wunsch `--global` (führt `~/.claude/settings.json` zusammen, mit Backup, fremde Regeln bleiben).
 
@@ -97,14 +110,15 @@ Terminal eingibt. Die Eingabe bleibt unsichtbar und landet im Schlüsselbund des
 - Fluid Topics: nur wenn das Portal einen API-Key verlangt, dann `brain secret set fluidtopics`.
 
 Warte, bis der User fertig ist, und prüfe mit `brain secret status gitlab azdevops` (zeigt nie den Wert). Dann
-`brain policy apply`, damit Copilot (MCP) und Claude Code die neuen Werkzeuge kennen.
+vor `brain policy apply` die Änderungen im Vault erklären und bestätigen lassen, damit Copilot (MCP) und
+Claude Code die neuen Werkzeuge kennen. Bei Ablehnung nicht ausführen und die Einschränkung nennen.
 
 ## 6. Outlook und Teams (optional)
 Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrierung (Tenant-ID, Client-ID)?
 - Nein: `docs/m365-app-registrierung.md` aus dem gen-stack-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
   aus. Alles andere funktioniert ohne.
 - Ja: `brain policy init --edit --m365 --tenant-id <t> --client-id <c> --mail lesen|aus --teams lesen|aus`, dann
-  `brain policy apply`. Den Login führt der User **selbst** in einem eigenen Terminal aus: `brain m365 login`
+  `brain policy apply` nur nach Bestätigung der Änderungen im Vault. Den Login führt der User **selbst** in einem eigenen Terminal aus: `brain m365 login`
   (Device-Code im Browser). Danach `brain m365 whoami` als Test.
 
 ## 7. Prüfen und Abschluss

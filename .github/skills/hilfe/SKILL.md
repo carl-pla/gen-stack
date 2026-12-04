@@ -16,6 +16,7 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
   Befehle im Chat
   setup [rechte|quellen|m365]  Einrichten, Guardrails, Wissensquellen, Outlook/Teams
   update                gen-stack und brain nach Bestätigung aktualisieren
+  uebersicht            Grafische Übersicht und geplante Shared-Brain-Architektur
   quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
   devops-dashboard      Lokale Azure-DevOps-Arbeitsübersicht im Browser
   feedback              gen-stack-Verbesserung als Merge Request einreichen
@@ -35,7 +36,8 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
   brain gitlab|devops|ft …          Wissensquellen lesen (GitLab, Azure DevOps, Fluid Topics)
   brain policy show|init|apply      Guardrails anzeigen, ändern, anwenden
   brain secret set|status|delete    Zugangs-Tokens im Schlüsselbund (nie im Chat)
-  brain setup vault|slidev <ordner> neuen Vault oder separaten Slidev-Ordner anlegen
+  brain setup vault <ordner> [--dry-run]  Vault-Struktur vorschauen oder ergänzen
+  brain setup slidev <ordner>       separaten Slidev-Ordner anlegen
   brain mcp                         MCP-Server für Copilot/VS Code
 
   Software-Projekte: eigenes Plugin software-plugin

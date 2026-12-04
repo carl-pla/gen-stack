@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gen-stack: Workflow und Wissensarchitektur</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #17323c; background: #edf4f4; }
+    body { max-width: 76rem; margin: auto; padding: 1.5rem; line-height: 1.55; }
+    header { border-bottom: .35rem solid #007b79; margin-bottom: 2rem; }
+    h1 { margin-bottom: .2rem; }
+    h2 { margin-top: 2.5rem; }
+    a { color: #005a8a; }
+    nav { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+    .note, .card, .diagram, .step { background: white; border: 1px solid #b6cccb; border-radius: .6rem; padding: 1rem; }
+    .note { border-left: .4rem solid #b96908; }
+    .diagram { margin: 1rem 0; overflow-x: auto; }
+    .flow { display: flex; align-items: stretch; gap: .6rem; flex-wrap: wrap; }
+    .node { flex: 1 1 10rem; min-width: 9rem; border: 2px solid #007b79; border-radius: .5rem;
+      padding: .8rem; background: #e8f6f3; }
+    .node.private { border-color: #72518a; background: #f5eff9; }
+    .node.future { border: 2px dashed #b96908; background: #fff5e7; }
+    .node strong { display: block; }
+    .arrow { align-self: center; font-size: 1.6rem; color: #375862; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; }
+    .card h3, .step h3 { margin-top: 0; }
+    .label { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .future-label { color: #8a4c00; }
+    code { overflow-wrap: anywhere; }
+    .table-scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; background: white; }
+    th, td { border: 1px solid #b6cccb; padding: .6rem; text-align: left; vertical-align: top; }
+    @media (max-width: 44rem) { .flow { flex-direction: column; } .arrow { transform: rotate(90deg); } }
+    @media print { body { background: white; } nav { display: none; } }
+  </style>
+</head>
+<body>
+<header>
+  <p class="label">gen-stack · offline Übersicht</p>
+  <h1>Vom persönlichen Wissen zur Zusammenarbeit</h1>
+  <p>Workflow, Standardstruktur und ein Architekturvorschlag für ein gemeinsames Wissensrepo.</p>
+  <nav aria-label="Abschnitte">
+    <a href="#workflow">Workflow heute</a><a href="#struktur">Vault-Struktur</a>
+    <a href="#zusammenarbeit">Zusammenarbeit: Vorschlag</a><a href="#zugriff">Wer sieht was?</a>
+  </nav>
+</header>
+<main>
+  <section id="workflow">
+    <h2>1. So funktioniert gen-stack heute</h2>
+    <p>Du entscheidest, welche Quelle und welcher einzelne Inhalt genutzt wird. Die Policy begrenzt den Zugriff.</p>
+    <div class="diagram">
+      <div class="flow" aria-label="Du nutzt den Agenten, der brain mit Policy aufruft und gezielt auf den Vault oder freigegebene Quellen zugreift">
+        <div class="node"><strong>Du</strong>Frage oder Slash-Befehl</div><div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><strong>Agent + Skill</strong>fragt nach Auswahl und Bestätigung</div><div class="arrow" aria-hidden="true">→</div>
+        <div class="node"><strong>brain + Policy</strong>prüft lokale Freigaben</div><div class="arrow" aria-hidden="true">→</div>
+        <div class="node private"><strong>Persönlicher Vault</strong>lesen oder freigegeben in Inbox schreiben</div>
+      </div>
+      <p>Optional: GitLab, Azure DevOps/TFS, Fluid Topics und Microsoft 365 jeweils nach Einrichtung und Freigabe lesen.
+        Ein Import in die Inbox erfolgt gezielt nach Bestätigung, nicht als automatischer Massendownload.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Einrichten</h3><p><code>/setup</code>: Vault, Rechte und optionale Quellen gemeinsam festlegen.</p></div>
+      <div class="card"><h3>Wissen nutzen</h3><p>Suchen und lesen; ausgewählte Quellen bei Bedarf in die Inbox übernehmen.</p></div>
+      <div class="card"><h3>Sortieren</h3><p>Inbox-Einträge prüfen und mit passender Freigabe einsortieren.</p></div>
+      <div class="card"><h3>Dashboard</h3><p>Die lokale DevOps-Übersicht zeigt freigegebene IM-4-Items und gezielt deren Details.</p></div>
+    </div>
+  </section>
+
+  <section id="struktur">
+    <h2>2. Standardstruktur eines persönlichen Vaults</h2>
+    <p>PARA steht für Projekte, Bereiche, Ressourcen/Wissen und Archiv. <code>Home.md</code> und MOCs sind Einstieg und Inhaltsverzeichnisse.</p>
+    <div class="grid">
+      <div class="card"><h3>00_Inbox</h3><p>Neue, noch nicht sortierte Rohnotizen.</p></div>
+      <div class="card"><h3>01_Projekte</h3><p>Vorhaben mit Ziel und Ende.</p></div>
+      <div class="card"><h3>02_Bereiche</h3><p>Langfristige Aufgaben und Netzwerk.</p></div>
+      <div class="card"><h3>03_Wissen</h3><p>Konzepte, Quellen und wiederverwendbares Wissen.</p></div>
+      <div class="card"><h3>04_Archiv</h3><p>Abgeschlossenes zum Nachschlagen.</p></div>
+      <div class="card"><h3>05_Journal</h3><p>Persönliche zeitbezogene Notizen.</p></div>
+      <div class="card"><h3>99_Meta</h3><p>Vorlagen, MOCs und Markdown-Dashboards.</p></div>
+    </div>
+    <p>Ein bestehender Vault wird nicht automatisch umgebaut. Das Setup fragt und kann fehlende Vorlagendateien
+      mit <code>brain setup vault &lt;pfad&gt; --dry-run</code> vorschauen. Individuell umbenannte Standardpfade
+      werden noch nicht automatisch unterstützt.</p>
+  </section>
+
+  <section id="zusammenarbeit">
+    <h2>3. Gemeinsames Wissen: Architekturvorschlag</h2>
+    <div class="note"><strong>Geplant, noch nicht implementiert:</strong> Es gibt keinen Shared-Brain-Konnektor,
+      keine automatische Verbindung, Übernahme oder Veröffentlichung von Wissen. Das folgende Modell dient der Abstimmung.</div>
+    <div class="diagram">
+      <p class="label future-label">Vorschlag · getrennte Rechtebereiche</p>
+      <div class="flow">
+        <div class="node private"><strong>Persönlicher Vault</strong>privat; Auswahl und Prüfung vor Weitergabe</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node future"><strong>Vorschlags-Branch</strong>im passenden Wissensrepo</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node future"><strong>Merge Request</strong>Prüfung und Freigabe</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node future"><strong>Wissensrepo / main</strong>von Berechtigten lesbar</div>
+      </div>
+      <p>Das Plugin-Repo ist davon getrennt: <strong>Plugin-Verbesserungen</strong> gehen ins Plugin-Repo;
+        ausgewählte <strong>Wissensinhalte</strong> gehören künftig ins jeweilige Wissensrepo.</p>
+      <div class="flow">
+        <div class="node future"><strong>Freigegebenes Wissensrepo</strong>gemeinsame Quelle</div>
+        <div class="arrow" aria-hidden="true">→</div>
+        <div class="node future"><strong>Person A · Brain</strong>gezielt und freiwillig übernehmen</div>
+        <div class="node future"><strong>Person B · Brain</strong>gezielt und freiwillig übernehmen</div>
+      </div>
+      <p>Die Verbindung und Übernahme sind Bestandteil des Vorschlags, keine vorhandene Synchronisation.</p>
+    </div>
+    <div class="grid">
+      <div class="step"><h3>1 · Ziel auswählen</h3><p>Breit intern lesbares Repo oder separates, eingeschränktes Team-Repo.
+        Klassifizierung und Mitgliederrechte vorab prüfen.</p></div>
+      <div class="step"><h3>2 · Vorschlagen</h3><p>Pro zusammengehöriger Änderung einen eigenen Branch im gewählten Repo anlegen;
+        nur freigegebene Inhalte dorthin pushen.</p></div>
+      <div class="step"><h3>3 · Prüfen</h3><p>Merge Request gegen dessen <code>main</code> öffnen. Berechtigte prüfen Inhalt und Ziel.</p></div>
+      <div class="step"><h3>4 · Nutzen</h3><p>Nach dem Merge können Berechtigte das Repo lesen. Eine individuelle Übernahme
+        ins eigene Brain wäre eine zukünftige, bestätigungspflichtige Funktion.</p></div>
+    </div>
+  </section>
+
+  <section id="zugriff">
+    <h2>4. Wer kann was sehen?</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Ort</th><th>Wer darf lesen?</th><th>Was gehört hinein?</th></tr></thead>
+      <tbody>
+        <tr><td>Persönlicher Vault</td><td>Personen und Programme mit Zugriff auf Speicherort und Gerät.</td>
+          <td>Private Notizen; Freigabe ist eine separate bewusste Entscheidung.</td></tr>
+        <tr><td>Breites internes Wissensrepo <em>(Vorschlag)</em></td><td>Alle durch GitLab für dieses Projekt Berechtigten.</td>
+          <td>Nur für diesen gesamten Leserkreis freigegebenes Wissen; nicht automatisch öffentlich im Internet.</td></tr>
+        <tr><td>Eingeschränktes Team-Repo <em>(Vorschlag)</em></td><td>Nur die über GitLab tatsächlich berechtigten Personen und Gruppen.</td>
+          <td>Wissen, das ausschließlich für diesen überprüften Kreis freigegeben ist.</td></tr>
+        <tr><td>Plugin-Repo</td><td>Die dort berechtigten Personen.</td><td>Plugin-Code und bereinigte Verbesserungsvorschläge, keine privaten Vault-Inhalte.</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Wichtig:</strong> GitLab-Projektrechte, geerbte Gruppenrechte und Sichtbarkeit vorab prüfen.
+      Ein Ordner, Tag oder Branch ist keine verlässliche Geheimhaltungsgrenze. Wer ein Repo lesen darf,
+      kann grundsätzlich auch Branches und Historie lesen. Geschützte Branches begrenzen Änderungen, nicht den Lesezugriff.
+      Für verschiedene Leserkreise getrennte private Projekte mit passenden Mitgliedschaften verwenden.</p>
+    <p>Keine Zugangsdaten, personenbezogenen oder anderweitig nicht freigegebenen Inhalte in Vorschläge übernehmen.
+      Ein späteres Löschen aus einer Datei entfernt einen Inhalt nicht zuverlässig aus der Git-Historie.</p>
+  </section>
+</main>
+<footer><p>Weitere Anleitungen und Grenzen: <code>README.md</code> im gen-stack-Plugin oder Repository.</p></footer>
+</body>
+</html>

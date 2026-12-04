@@ -87,12 +87,15 @@ def render_template(
 
 
 def setup_vault(
-    target: Path, name: str, today: dt.date | None = None
+    target: Path, name: str, today: dt.date | None = None, *, apply: bool = True
 ) -> tuple[list[str], list[str]]:
     """Vault-Vorlage nach `target` kopieren. -> (angelegt, übersprungen)."""
+    target = target.expanduser().resolve()
+    if target.exists() and not target.is_dir():
+        raise BrainError("Vault-Ziel ist kein Ordner.", 2)
     today = today or dt.date.today()
     values = {"{{NAME}}": name.strip() or "ich", "{{DATUM}}": today.isoformat()}
-    return render_template("vault", target, values)
+    return render_template("vault", target, values, apply=apply)
 
 
 def setup_slidev(
