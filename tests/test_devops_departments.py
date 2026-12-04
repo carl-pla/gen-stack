@@ -177,21 +177,17 @@ def test_twenty_thousand_ids_never_report_success(monkeypatch):
         client.abteilungs_uebersicht("UNIT-A", policy)
 
 
-def test_dashboard_unions_actual_names_and_deduplicates(monkeypatch):
-    policy = configured(personen=("Example (UNIT-A)",))
-    client, _ = client_with(monkeypatch, policy, [item(), item(2, "Other (UNIT-A)")])
-    summary = {
-        "id": 1,
-        "titel": "Test",
-        "status": "Active",
-        "zugewiesen": "Example (UNIT-A)",
-        "url": client.web_url(1),
-    }
-    monkeypatch.setattr(client, "profil_uebersicht", lambda name: [summary])
+def test_dashboard_groups_actual_names_and_rechecks_policy(monkeypatch):
+    dept = devops_dashboard.DASHBOARD_DEPARTMENT
+    policy = configured(personen=("Example (UNIT-A)",), abteilungen=(dept, "UNIT-A"))
+    client, _ = client_with(
+        monkeypatch, policy, [item(1, f"Example ({dept})"), item(2, f"Other ({dept})")]
+    )
+    monkeypatch.setattr(client, "profil_uebersicht", lambda name: pytest.fail("profile queried"))
     monkeypatch.setattr(pol, "load", lambda: policy)
     monkeypatch.setattr(devops_dashboard.quellen, "client", lambda *args: client)
     _, groups = devops_dashboard.load_groups()
-    assert [name for name, _ in groups] == ["Example (UNIT-A)", "Other (UNIT-A)"]
+    assert [name for name, _ in groups] == [f"Example ({dept})", f"Other ({dept})"]
     assert sum(len(rows) for _, rows in groups) == 2
     state = devops_dashboard.Dashboard()
     state.config, state.page = policy.azdevops, "cached"
@@ -230,7 +226,7 @@ def test_department_complete_batches_keep_query_order(monkeypatch):
 
 
 def test_dashboard_revocation_before_query_prevents_api(monkeypatch):
-    policy = configured()
+    policy = configured(abteilungen=(devops_dashboard.DASHBOARD_DEPARTMENT,))
     versions = iter([policy, pol.Policy()])
     monkeypatch.setattr(pol, "load", lambda: next(versions))
 
@@ -244,15 +240,16 @@ def test_dashboard_revocation_before_query_prevents_api(monkeypatch):
 
 
 def test_dashboard_conflicting_duplicate_is_not_silently_overwritten(monkeypatch):
-    policy = configured(personen=("Example (UNIT-A)",))
+    dept = devops_dashboard.DASHBOARD_DEPARTMENT
+    policy = configured(abteilungen=(dept,))
     monkeypatch.setattr(pol, "load", lambda: policy)
 
     class Client:
-        def profil_uebersicht(self, name):
-            return [{"id": 1, "titel": "Before", "zugewiesen": name}]
-
         def abteilungs_uebersicht(self, *args):
-            return [{"id": 1, "titel": "After", "zugewiesen": "Example (UNIT-A)"}]
+            return [
+                {"id": 1, "titel": "Before", "zugewiesen": f"Example ({dept})"},
+                {"id": 1, "titel": "After", "zugewiesen": f"Example ({dept})"},
+            ]
 
     monkeypatch.setattr(devops_dashboard.quellen, "client", lambda *args: Client())
     with pytest.raises(BrainError, match="während des Abrufs geändert"):

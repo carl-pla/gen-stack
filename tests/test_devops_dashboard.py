@@ -1,5 +1,6 @@
 """Dashboard ohne Netzwerk, Schlüsselbund oder echte Daten."""
 
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -46,39 +47,86 @@ def test_status_colors_do_not_replace_labels(status, expected):
     assert dashboard.status_class(status) == expected
 
 
-def test_dashboard_requires_source_and_explicit_profiles(monkeypatch):
+def test_dashboard_requires_source_and_im4_department(monkeypatch):
     monkeypatch.setattr(pol, "load", lambda: pol.Policy())
     with pytest.raises(BrainError, match="Policy"):
         dashboard.load_groups()
     policy = pol.Policy(azdevops=pol.Quelle(aktiv=True, url="https://example.test"))
     monkeypatch.setattr(pol, "load", lambda: policy)
-    with pytest.raises(BrainError, match="Profile"):
+    with pytest.raises(BrainError, match="Abteilungen"):
         dashboard.load_groups()
 
 
-def test_dashboard_only_queries_configured_profiles(monkeypatch):
-    cfg = pol.Quelle(aktiv=True, url="https://example.test", personen=("A", "B"))
-    monkeypatch.setattr(pol, "load", lambda: pol.Policy(azdevops=cfg))
+def test_dashboard_department_filter_queries_only_selected_department(monkeypatch):
+    cfg = pol.Quelle(
+        aktiv=True,
+        url="https://example.test",
+        personen=("Person (TEAM A)",),
+        abteilungen=("TEAM A", dashboard.DASHBOARD_DEPARTMENT),
+    )
+    policy = pol.Policy(azdevops=cfg)
+    monkeypatch.setattr(pol, "load", lambda: policy)
     calls = []
 
     class Client:
         def profil_uebersicht(self, person):
-            calls.append(person)
-            return [{"id": ord(person), "status": "Active", "zugewiesen": person}]
+            pytest.fail("profile outside the selected department must not be queried")
+
+        def abteilungs_uebersicht(self, department, current):
+            calls.append((department, current))
+            return [
+                {
+                    "id": 1,
+                    "status": "Active",
+                    "zugewiesen": f"Person ({dashboard.DASHBOARD_DEPARTMENT})",
+                }
+            ]
 
     monkeypatch.setattr(dashboard.quellen, "client", lambda name, policy: Client())
     _, groups = dashboard.load_groups()
-    assert calls == ["A", "B"]
-    assert [name for name, _ in groups] == ["A", "B"]
+    assert calls == [(dashboard.DASHBOARD_DEPARTMENT, policy)]
+    assert [name for name, _ in groups] == [f"Person ({dashboard.DASHBOARD_DEPARTMENT})"]
+    assert f"Abteilung: {dashboard.DASHBOARD_DEPARTMENT}" in dashboard.render(
+        groups, datetime(2026, 1, 1)
+    )
+
+
+def test_dashboard_rejects_unapproved_department_before_network(monkeypatch):
+    cfg = pol.Quelle(aktiv=True, url="https://example.test", abteilungen=("TEAM B",))
+    monkeypatch.setattr(pol, "load", lambda: pol.Policy(azdevops=cfg))
+    monkeypatch.setattr(dashboard.quellen, "client", lambda *args: pytest.fail("network"))
+    with pytest.raises(BrainError, match="nicht lokal freigegeben"):
+        dashboard.load_groups()
+
+
+def test_dashboard_rejects_out_of_scope_result(monkeypatch):
+    cfg = pol.Quelle(
+        aktiv=True, url="https://example.test", abteilungen=(dashboard.DASHBOARD_DEPARTMENT,)
+    )
+    monkeypatch.setattr(pol, "load", lambda: pol.Policy(azdevops=cfg))
+
+    class Client:
+        def abteilungs_uebersicht(self, *args):
+            return [{"id": 1, "zugewiesen": "Person (TEAM A)"}]
+
+    monkeypatch.setattr(dashboard.quellen, "client", lambda *args: Client())
+    with pytest.raises(BrainError, match="außerhalb"):
+        dashboard.load_groups()
 
 
 def test_policy_revocation_hides_cached_page(monkeypatch):
-    cfg = pol.Quelle(aktiv=True, url="https://example.test", personen=("A",))
+    cfg = pol.Quelle(
+        aktiv=True, url="https://example.test", abteilungen=(dashboard.DASHBOARD_DEPARTMENT,)
+    )
     state = dashboard.Dashboard()
     state.config, state.page = cfg, "secret"
     monkeypatch.setattr(pol, "load", lambda: pol.Policy(azdevops=cfg))
     assert state.current_page() == "secret"
     monkeypatch.setattr(pol, "load", lambda: pol.Policy())
+    with pytest.raises(BrainError):
+        state.current_page()
+    other = replace(cfg, abteilungen=("TEAM A",))
+    monkeypatch.setattr(pol, "load", lambda: pol.Policy(azdevops=other))
     with pytest.raises(BrainError):
         state.current_page()
 
@@ -254,6 +302,7 @@ def test_profile_sanitizes_remote_error_at_start(monkeypatch, capsys, operation)
     from brain import cli
 
     client = profile_client(monkeypatch, {"workItems": [{"id": 1}]}, {"value": [valid_item()]})
+    client.cfg = replace(client.cfg, abteilungen=(dashboard.DASHBOARD_DEPARTMENT,))
 
     def fail(*args):
         raise BrainError("HTTP 500: PRIVATE_TOKEN RESPONSE_CONTENT")
