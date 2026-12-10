@@ -1,5 +1,6 @@
 ---
 mode: agent
+agent: inbox-kurator
 description: Rohnotizen aus 00_Inbox/ einsortieren (Trockenlauf, dann nach OK)
 ---
 Sortiere meine Inbox nach den Regeln in `AGENTS.md` ein.

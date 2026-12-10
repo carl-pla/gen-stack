@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # Azure-DevOps-Dashboard
 
+Diese Aufgabe läuft in der Rolle `devops-analyst`. Sie ist nur lesend und auf Quelle/Abteilung beschränkt.
+
 Das Dashboard zeigt ausschließlich Azure-DevOps-Work-Items der Abteilung `DI AUT SP SYS IM 4`
 lokal im Browser. Die Abteilung muss in der persönlichen Policy freigegeben sein. Es liest Daten nur
 über `brain`; keine Items, Profile, Tokens oder Policy-Einstellungen ändern.

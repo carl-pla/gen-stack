@@ -7,6 +7,8 @@ ziele: plugin
 
 # brain
 
+Diese Aufgabe läuft in der Rolle `wissens-scout`. Die Rolle ist lesend und darf keine Schreibwerkzeuge verwenden.
+
 Zugriff auf den 2brain-Vault nur über die CLI `brain`. Den Vault nie mit Read, Grep oder Glob
 durchsuchen und nie mit Write oder Edit ändern. Der Pfad kommt aus `BRAIN_PATH`.
 

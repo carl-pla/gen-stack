@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -56,7 +57,15 @@ def test_filename_must_match_name():
 
 
 def test_builtin_roles_are_valid():
-    assert {r.name for r in roles.builtin("plugin")} == {"recherche", "vault-pfleger"}
+    required = {
+        "wissens-scout",
+        "inbox-kurator",
+        "quellen-importeur",
+        "m365-assistent",
+        "devops-analyst",
+        "praesentations-autor",
+    }
+    assert required <= {r.name for r in roles.builtin("plugin")}
     assert roles.builtin("projekt") == []  # Projekt-Rollen liegen im software-plugin
 
 
@@ -85,3 +94,46 @@ def test_plugin_agents_match_sources():
     for path, text in module.expected().items():
         assert path.exists(), f"{path.name} fehlt: uv run python scripts/sync_agents.py"
         assert path.read_text(encoding="utf-8") == text, f"{path.name} veraltet: sync_agents.py"
+
+
+def test_role_command_and_skill_mapping():
+    builtin = {role.name: role for role in roles.builtin("plugin")}
+    expected_skills = {
+        "wissens-scout": ("brain",),
+        "inbox-kurator": ("inbox-einsortieren",),
+        "quellen-importeur": ("quellen-import",),
+        "m365-assistent": ("m365",),
+        "devops-analyst": ("devops-dashboard",),
+        "praesentations-autor": ("slidev",),
+    }
+    assert set(expected_skills) <= set(builtin)
+    for name, skills in expected_skills.items():
+        assert builtin[name].skills == skills
+
+
+def test_read_roles_have_no_write_tools():
+    read_roles = {"wissens-scout", "m365-assistent", "devops-analyst"}
+    builtin = {role.name: role for role in roles.builtin("plugin")}
+    for name in read_roles:
+        assert not (set(builtin[name].tools) & {"Edit", "Write"})
+        assert "Daten" in builtin[name].body or "daten" in builtin[name].body
+
+
+def test_policy_modes_are_valid_names():
+    allowed = {"aus", "inbox", "einsortieren", "voll"}
+    for role in roles.builtin("plugin"):
+        modes = set(re.findall(r"`(aus|inbox|einsortieren|voll)`", role.body))
+        assert modes <= allowed
+
+
+def test_copilot_prompts_bind_existing_roles():
+    prompts = REPO / "src/brain/templates/vault/dot_github/prompts"
+    expected = {
+        "fragen.prompt.md": "wissens-scout",
+        "inbox-einsortieren.prompt.md": "inbox-kurator",
+        "m365-abholen.prompt.md": "m365-assistent",
+        "quellen-import.prompt.md": "quellen-importeur",
+    }
+    for filename, role_name in expected.items():
+        text = (prompts / filename).read_text(encoding="utf-8")
+        assert re.search(r"^agent: " + re.escape(role_name) + r"$", text, re.MULTILINE)

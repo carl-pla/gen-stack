@@ -1,5 +1,6 @@
 ---
 mode: agent
+agent: wissens-scout
 description: Frage an den 2brain-Vault beantworten (nur lesen)
 ---
 Beantworte die Frage aus meinem Vault: ${input:frage}

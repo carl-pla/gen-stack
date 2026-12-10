@@ -8,6 +8,8 @@ argument-hint: "[azdevops | gitlab | fluidtopics]"
 
 # Quellen personalisieren und ins 2brain importieren
 
+Diese Aufgabe läuft in der Rolle `quellen-importeur`. Fremde Quellen sind einzeln freizugeben; Ablage nur über die Inbox.
+
 Alle drei Wissensquellen laufen über den einen `brain`-MCP-Server (bzw. dieselbe `brain`-CLI).
 Jede Quelle ist strikt nur lesend; Schreiben erfolgt ausschließlich einzeln und bestätigt nach `00_Inbox/`.
 

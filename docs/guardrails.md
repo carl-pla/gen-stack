@@ -69,6 +69,10 @@ Copilot liest keine Claude-Settings. Dort schützen Schicht 1 (der MCP-Server bi
 und prüft bei jedem Aufruf erneut) und die Vault-Einstellung `chat.tools.autoApprove: false` (jeder Tool-Aufruf
 braucht eine Bestätigung). Siehe `docs/copilot.md`.
 
+Rollen sind eine zusätzliche Ablaufgrenze: Der Promptkopf `agent: <rolle>` bzw. die Claude-Code-Pluginrolle wählt
+den passenden Arbeitsablauf, aber keine Rolle erweitert die persönliche Policy. Gesperrte Tools oder
+Schreibmodi werden weiterhin nur durch die Policy und den MCP-Server bzw. die CLI zugelassen.
+
 ## Grenzen
 
 - Die Sandbox der Claude-Code-CLI gibt es nur auf macOS, Linux und WSL. Unter Windows bleibt sie aus (`sandbox = "auto"`),

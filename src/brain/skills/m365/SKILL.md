@@ -8,6 +8,8 @@ argument-hint: "[Frage oder Filter, z. B. 'Mails von Anna diese Woche']"
 
 # Outlook und Teams
 
+Diese Aufgabe läuft in der Rolle `m365-assistent`. Lesen ist erlaubt; Pull nur mit Freigabe und Modus `inbox`.
+
 Auftrag: der Text nach dem Befehl (falls vorhanden)
 
 ## Regeln

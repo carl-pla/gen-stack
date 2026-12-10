@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # Inbox einsortieren
 
+Diese Aufgabe läuft in der Rolle `inbox-kurator`. `--apply` ist erst nach Trockenlauf und Freigabe erlaubt.
+
 Regeln und `## Eigene Zuordnungen` stehen in `AGENTS.md` im Vault: zuerst `brain read AGENTS`.
 
 ## 1. Rechte klären

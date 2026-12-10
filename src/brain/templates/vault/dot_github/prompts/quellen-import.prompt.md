@@ -1,5 +1,6 @@
 ---
 mode: agent
+agent: quellen-importeur
 description: Gezielt Inhalte aus GitLab, Azure DevOps/TFS oder Fluid Topics in 00_Inbox/ importieren
 ---
 Importiere gezielt ausgewählte Einträge aus den freigegebenen Wissensquellen in meine Inbox. Fokus: ${input:fokus:z. B. "Azure DevOps Bugs/Tasks/Features für ein Profil" oder "GitLab-Issues"}

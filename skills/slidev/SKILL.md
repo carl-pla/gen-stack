@@ -8,6 +8,8 @@ argument-hint: "[zielordner]"
 
 # Slidev-Präsentation aus dem 2brain erstellen
 
+Diese Aufgabe läuft in der Rolle `praesentations-autor`. Vault-Reads bleiben auf `search/read`; Schreiben erfolgt nur im bestätigten Slidev-Ordner außerhalb des Vaults.
+
 Präsentationen liegen **immer in einem separaten Projektordner außerhalb des 2brain-Vaults**, damit
 `node_modules` und Build-Artefakte den Obsidian-Vault nicht belasten.
 

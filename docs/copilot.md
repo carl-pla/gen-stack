@@ -9,6 +9,7 @@ gen-stack funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Co
 | `.github/prompts/*.prompt.md` | `/fragen`, `/inbox-einsortieren`, `/m365-abholen` im Copilot-Chat |
 | `.vscode/mcp.json` | MCP-Server `brain` (von `brain policy apply` erzeugt, nicht im Git) |
 | `.vscode/settings.json` | `chat.tools.autoApprove: false`: jeder Tool-Aufruf braucht ein OK |
+| `.github/prompts/*.prompt.md` | Bestehende Befehle können mit `agent: <rolle>` an eine feste Rolle gebunden werden |
 
 ## Einrichten
 

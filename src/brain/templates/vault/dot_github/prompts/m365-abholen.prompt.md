@@ -1,5 +1,6 @@
 ---
 mode: agent
+agent: m365-assistent
 description: Outlook-Mails und Teams-Nachrichten in die Inbox holen (nur lesen)
 ---
 Hole relevante Mails und Teams-Nachrichten in meine Inbox. Zeitraum/Filter: ${input:filter:z. B. "7 Tage, nur Projekt X"}

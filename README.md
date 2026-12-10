@@ -92,24 +92,41 @@ Pfade fehlen, ist ein separater Standard-Vault eine Möglichkeit; die fehlenden 
 
 ### Typische Arbeitsabläufe und Dashboards
 
-| Wunsch | Ablauf | Ergebnis / Grenze |
+| Wunsch | Rolle | Ablauf | Ergebnis / Grenze |
 |---|---|---|
-| Einrichten | `/gen-stack:setup` oder `/setup` | Pfad, Struktur, Schreibrechte und optionale Quellen bewusst wählen. |
-| Im eigenen Wissen suchen | Frage im Chat; ggf. `/gen-stack:brain` bzw. `/fragen` im Copilot-Vault | Relevante Stellen gezielt suchen und lesen, statt den ganzen Vault zu laden. |
-| Eine Rohnotiz festhalten | `brain inbox add` oder Agenten fragen | Neue Datei in `00_Inbox`, nur bei erlaubtem Schreibmodus. |
-| Inbox aufräumen | `/gen-stack:inbox-einsortieren` bzw. `/inbox-einsortieren` im Copilot-Vault | Vorschlag und Trockenlauf; tatsächliche Änderung nach Freigabe und Policy. |
-| GitLab, TFS oder Fluid Topics | `/gen-stack:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
-| Mail / Teams | `/gen-stack:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
-| DevOps-Übersicht | `/gen-stack:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
-| Quellen-Dashboard | `99_Meta/Dashboards/Dashboard Quellen.md` im Vault | Persönliche Markdown-Übersicht für ausgewählte Einträge; kein Live-Dashboard und kein automatischer Abgleich. |
-| Netzwerk-Dashboard | `99_Meta/Dashboards/Dashboard Netzwerk.md` im Vault | Markdown-Vorlage für Kontakte und Follow-ups; kein automatischer Datenabruf. |
-| Präsentation | `/gen-stack:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
-| Plugin verbessern | `/gen-stack:feedback` bzw. `/feedback` | Bereinigter Vorschlag und separater Branch/MR **im Plugin-Repo**, nicht Wissensfreigabe. |
-| Hilfe / Update | `/gen-stack:hilfe`, `/gen-stack:intro`, `/gen-stack:update` bzw. ohne Präfix im Repo | Befehle nachschlagen, Einstieg und Update nach Bestätigung. |
+| Einrichten | keine feste Rolle | `/gen-stack:setup` oder `/setup` | Pfad, Struktur, Schreibrechte und optionale Quellen bewusst wählen. |
+| Im eigenen Wissen suchen | `wissens-scout` | Frage im Chat; ggf. `/gen-stack:brain` bzw. `/fragen` im Copilot-Vault | Relevante Stellen gezielt suchen und lesen, statt den ganzen Vault zu laden. |
+| Eine Rohnotiz festhalten | `inbox-kurator` | `brain inbox add` oder `/notiz` | Neue Datei in `00_Inbox`, nur bei erlaubtem Schreibmodus. |
+| Inbox aufräumen | `inbox-kurator` | `/gen-stack:inbox-einsortieren` bzw. `/inbox-einsortieren` im Copilot-Vault | Vorschlag und Trockenlauf; tatsächliche Änderung nach Freigabe und Policy. |
+| GitLab, TFS oder Fluid Topics | `quellen-importeur` | `/gen-stack:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
+| Mail / Teams | `m365-assistent` | `/gen-stack:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
+| DevOps-Übersicht | `devops-analyst` | `/gen-stack:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
+| Quellen-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Quellen.md` im Vault | Persönliche Markdown-Übersicht für ausgewählte Einträge; kein Live-Dashboard und kein automatischer Abgleich. |
+| Netzwerk-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Netzwerk.md` im Vault | Markdown-Vorlage für Kontakte und Follow-ups; kein automatischer Datenabruf. |
+| Präsentation | `praesentations-autor` | `/gen-stack:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
+| Plugin verbessern | keine feste Rolle | `/gen-stack:feedback` bzw. `/feedback` | Bereinigter Vorschlag und separater Branch/MR **im Plugin-Repo**, nicht Wissensfreigabe. |
+| Hilfe / Update | keine feste Rolle | `/gen-stack:hilfe`, `/gen-stack:intro`, `/gen-stack:update` bzw. ohne Präfix im Repo | Befehle nachschlagen, Einstieg und Update nach Bestätigung. |
 
 Die `brain`- und Inbox-Skills sind im Claude-Plugin direkt verfügbar; im Copilot-Vault gibt es entsprechende
 Prompts und MCP-Werkzeuge. Ein Skill ist eine Anleitung, die CLI und die tatsächlichen Quellberechtigungen
 setzen die technischen Grenzen.
+
+### Agents: welcher Befehl läuft mit welcher Rolle
+
+| Rolle | Befehle | Rechte |
+|---|---|---|
+| `wissens-scout` | `/fragen`, `/brain` | Nur `search`, `read`, `related`; Modus `aus`, kein Schreibzugriff. |
+| `inbox-kurator` | `/notiz`, `/inbox-einsortieren` | Inbox ergänzen; Verschieben/Setzen erst nach Trockenlauf und Freigabe im Modus `einsortieren`. |
+| `quellen-importeur` | `/quellen-import` | GitLab, Azure DevOps/TFS und Fluid Topics einzeln freigeben; Ablage nur über die Inbox. |
+| `m365-assistent` | `/m365-abholen`, `/m365` | Outlook/Teams lesen; Pull nur mit Freigabe und Modus `inbox`. |
+| `devops-analyst` | `/devops-dashboard` | Nur lesen; Quelle und Abteilung `DI AUT SP SYS IM 4` müssen freigegeben sein. |
+| `praesentations-autor` | `/slidev` | Vault nur lesen; Schreiben ausschließlich im bestätigten Slidev-Ordner außerhalb des Vaults. |
+
+Die Rollen ergänzen die persönliche Policy: Sie begrenzen Werkzeuge und Abläufe zusätzlich, ersetzen aber weder
+Policy-Rechte noch die technische Durchsetzung durch `brain` und `brain mcp`. Claude-Code-Pluginrollen werden
+aus `src/brain/roles/` generiert. Für bestehende Copilot-Prompts im Vault-Template ist die Rolle im Promptkopf
+als `agent:` eingetragen; ob die installierte VS-Code-Version diesen Kopf tatsächlich auswählt und ob
+Plugin-Agents mitinstalliert werden, bleibt manuell zu prüfen.
 
 ## IM-4-Wissenspool und privater Austausch: Architekturvorschlag
 
@@ -190,6 +207,8 @@ vorgeschlagener Dienst bereits existiert oder genehmigt ist.
 - **CLI vor MCP:** Werkzeuge sind Kommandozeilenbefehle. MCP (`brain mcp`) ist nur eine dünne Hülle für Copilot in VS Code.
 - **Guardrails im Code, nicht nur im Prompt:** Eine Policy pro Person (außerhalb des Vaults) wird von der CLI
   durchgesetzt und zusätzlich in Claude-Code-Rechte übersetzt. Siehe [`docs/guardrails.md`](docs/guardrails.md).
+- **Rollen ergänzen die Policy, ersetzen sie nicht:** Rollen wählen den engen Arbeitsablauf und die minimalen
+  Werkzeuge; `brain` und `brain mcp` erzwingen weiterhin die persönlichen Guardrails bei jedem Zugriff.
 - **Wiederholung wird Skript, Fehler wird Test.** Mehr in [`AGENTS.md`](AGENTS.md).
 
 ## Schnellstart (Kolleg:innen)
