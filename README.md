@@ -113,20 +113,29 @@ setzen die technischen Grenzen.
 
 ### Agents: welcher Befehl läuft mit welcher Rolle
 
-| Rolle | Befehle | Rechte |
-|---|---|---|
-| `wissens-scout` | `/fragen`, `/brain` | Nur `search`, `read`, `related`; Modus `aus`, kein Schreibzugriff. |
-| `inbox-kurator` | `/notiz`, `/inbox-einsortieren` | Inbox ergänzen; Verschieben/Setzen erst nach Trockenlauf und Freigabe im Modus `einsortieren`. |
-| `quellen-importeur` | `/quellen-import` | GitLab, Azure DevOps/TFS und Fluid Topics einzeln freigeben; Ablage nur über die Inbox. |
-| `m365-assistent` | `/m365-abholen`, `/m365` | Outlook/Teams lesen; Pull nur mit Freigabe und Modus `inbox`. |
-| `devops-analyst` | `/devops-dashboard` | Nur lesen; Quelle und Abteilung `DI AUT SP SYS IM 4` müssen freigegeben sein. |
-| `praesentations-autor` | `/slidev` | Vault nur lesen; Schreiben ausschließlich im bestätigten Slidev-Ordner außerhalb des Vaults. |
+| Rolle | Befehle | Agent-Werkzeuge | Rechte |
+|---|---|---|---|
+| `wissens-scout` | `/fragen`, `/brain` | `Bash` (brain-CLI) | Nur `search`, `read`, `related`; Modus `aus`, kein Schreibzugriff über `brain`. |
+| `inbox-kurator` | `/notiz`, `/inbox-einsortieren` | `Bash` (brain-CLI) | Inbox ergänzen; Verschieben/Setzen erst nach Trockenlauf und Freigabe im Modus `einsortieren`. |
+| `quellen-importeur` | `/quellen-import` | `Bash` (brain-CLI) | GitLab, Azure DevOps/TFS und Fluid Topics einzeln freigeben; Ablage nur über die Inbox. |
+| `m365-assistent` | `/m365-abholen`, `/m365` | `Bash` (brain-CLI) | Outlook/Teams lesen; Pull nur mit Freigabe und Modus `inbox`. |
+| `devops-analyst` | `/devops-dashboard` | `Bash` (brain-CLI) | Nur lesen; Quelle und Abteilung `DI AUT SP SYS IM 4` müssen freigegeben sein. |
+| `praesentations-autor` | `/slidev` | `Bash` (brain-CLI/Slidev) | Vault nur lesen; Schreiben ausschließlich im bestätigten Slidev-Ordner außerhalb des Vaults. |
 
 Die Rollen ergänzen die persönliche Policy: Sie begrenzen Werkzeuge und Abläufe zusätzlich, ersetzen aber weder
 Policy-Rechte noch die technische Durchsetzung durch `brain` und `brain mcp`. Claude-Code-Pluginrollen werden
 aus `src/brain/roles/` generiert. Für bestehende Copilot-Prompts im Vault-Template ist die Rolle im Promptkopf
 als `agent:` eingetragen; ob die installierte VS-Code-Version diesen Kopf tatsächlich auswählt und ob
 Plugin-Agents mitinstalliert werden, bleibt manuell zu prüfen.
+
+**Berechtigungen einfach anpassen:** `/gen-stack:setup rechte` (Copilot im Vault: `/setup rechte`) starten und
+den gewünschten Schreibmodus wählen. Für Inbox-Einsortieren muss er `einsortieren` sein. Danach die Änderungen
+mit `brain policy apply` anwenden; die CLI zeigt den wirksamen Stand mit `brain policy show`. Der Modus
+`einsortieren` erlaubt nur `brain move/set --apply` nach einem gezeigten Trockenlauf und ausdrücklicher Freigabe.
+Rollen geben in Claude Code derzeit das Werkzeug `Bash` frei, damit sie `brain` ausführen können. Diese
+Werkzeugfreigabe ist weiter als ein einzelner CLI-Befehl: Die Rollenbeschreibung ist keine technische
+Shell-Sperre. Für brain-Aktionen erzwingt die CLI die Policy; andere Terminalbefehle unterliegen den
+Client-Rechten und der jeweiligen Umgebung.
 
 ## IM-4-Wissenspool und privater Austausch: Architekturvorschlag
 
