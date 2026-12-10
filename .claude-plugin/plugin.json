@@ -1,11 +1,11 @@
 {
-  "name": "gen-stack",
+  "name": "synapse",
   "version": "0.9.11",
   "description": "2brain (Obsidian-Vault, PARA) für Agents: brain-CLI mit einstellbaren Guardrails, Setup/Onboarding, Outlook und Teams über Microsoft Graph (nur lesen), MCP für Copilot in VS Code.",
   "author": {
     "name": "Carl Placek"
   },
-  "repository": "https://code.siemens.com/carl.placek/gen-stack",
+  "repository": "https://code.siemens.com/ai-docs-agents-hub/synapse",
   "license": "Apache-2.0",
   "keywords": [
     "obsidian",
