@@ -1,0 +1,1 @@
+{"name":"react-dashboard-prototype","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build"},"dependencies":{"@astryxdesign/core":"^0.7.22","@astryxdesign/theme-neutral":"^0.7.22","@stylexjs/stylex":"^0.19.2","react":"^19.3.1","react-dom":"^19.3.1"},"devDependencies":{"@astryxdesign/cli":"^0.7.22","@vitejs/plugin-react":"^6.3.1","vite":"^8.4.2"}}
