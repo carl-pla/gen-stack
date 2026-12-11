@@ -53,20 +53,20 @@ def test_uebersicht_skill_is_available_and_marks_shared_brain_as_proposed():
     assert "docs/uebersicht.html" in skill.text
     assert "Architekturvorschlag" in skill.text
     assert "Vermittlungsdienst" in skill.text and "nicht implementiert" in skill.text
-    assert "/gen-stack:uebersicht" in skillgen.render(skill, "plugin")
+    assert "/synapse:uebersicht" in skillgen.render(skill, "plugin")
 
 
 def test_hilfe_explains_planned_exchange_is_not_available():
     skill = next(s for s in SOURCES if s.name == "hilfe")
     assert "IM-4-Wissenspool" in skill.text and "nicht verfügbar" in skill.text
     assert "sendet aber kein Wissen" in skill.text
-    assert "/gen-stack:uebersicht" in skillgen.render(skill, "plugin")
+    assert "/synapse:uebersicht" in skillgen.render(skill, "plugin")
 
 
 def test_update_skill_is_available_for_both_clients():
     skill = next(s for s in SOURCES if s.name == "update")
     assert set(skill.ziele) == {"plugin", "repo"}
-    assert "/gen-stack:setup" in skillgen.render(skill, "plugin")
+    assert "/synapse:setup" in skillgen.render(skill, "plugin")
     assert "/setup" in skillgen.render(skill, "repo")
     assert "git pull --ff-only" in skill.text
     assert "ausdrückliche Bestätigung" in skill.text
@@ -81,7 +81,7 @@ def test_quellen_import_guides_personal_setup_safely():
     assert "gesondert bestätigen" in skill.text
     assert "beweisen keine gleiche Identität" in skill.text
     assert "stabiler Work-Item-IDs" in skill.text
-    assert "/gen-stack:setup" in skillgen.render(skill, "plugin")
+    assert "/synapse:setup" in skillgen.render(skill, "plugin")
     assert "/setup" in skillgen.render(skill, "repo")
 
 
@@ -93,7 +93,7 @@ def test_devops_dashboard_skill_is_available_and_local():
     assert "127.0.0.1" in skill.text
     assert "HTTP 503" in skill.text
     assert "keine Policy ungefragt ändern" in skill.text
-    assert "/gen-stack:update" in skillgen.render(skill, "plugin")
+    assert "/synapse:update" in skillgen.render(skill, "plugin")
     assert "/update" in skillgen.render(skill, "repo")
 
 
@@ -105,15 +105,15 @@ def test_feedback_skill_targets_both_clients_and_protects_private_data():
     assert "Merge Request" in skill.text
     assert "glab" in skill.text
     assert "niemals automatisch mergen oder force-pushen" in skill.text.lower()
-    assert "/gen-stack:feedback" in skillgen.render(skill, "plugin")
+    assert "/synapse:feedback" in skillgen.render(skill, "plugin")
     assert "/feedback" in skillgen.render(skill, "repo")
 
 
 def test_commands_rendered_per_client():
     setup = next(s for s in SOURCES if s.name == "setup")
-    assert "/gen-stack:intro" in skillgen.render(setup, "plugin")
+    assert "/synapse:intro" in skillgen.render(setup, "plugin")
     copilot = skillgen.render(setup, "repo")
-    assert "/intro" in copilot and "/gen-stack:" not in copilot
+    assert "/intro" in copilot and "/synapse:" not in copilot
 
 
 @pytest.mark.parametrize(

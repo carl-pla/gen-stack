@@ -1,7 +1,7 @@
 """Anmeldung per Device Code (MSAL) mit eigener Entra-App-Registrierung.
 
 Token-Cache verschlüsselt über msal-extensions (Windows DPAPI, macOS Keychain, Linux libsecret).
-Für Tests: Umgebungsvariable GENSTACK_GRAPH_TOKEN überspringt MSAL.
+Für Tests: Umgebungsvariable SYNAPSE_GRAPH_TOKEN überspringt MSAL.
 """
 
 from __future__ import annotations
@@ -12,7 +12,8 @@ import sys
 from brain import policy as pol
 from brain.vault import BrainError
 
-ENV_TOKEN = "GENSTACK_GRAPH_TOKEN"
+ENV_TOKEN = "SYNAPSE_GRAPH_TOKEN"
+LEGACY_ENV_TOKEN = "GENSTACK_GRAPH_TOKEN"  # alter Produktname
 CACHE_FILE = "m365_token_cache.bin"
 SCOPES = {
     "mail": ["Mail.Read"],
@@ -46,7 +47,7 @@ def _app(policy: pol.Policy):
         from msal_extensions import PersistedTokenCache, build_encrypted_persistence
     except ImportError as e:
         raise BrainError(
-            "M365-Pakete fehlen. Installieren: uv tool install --force '<gen-stack>[m365]'", 2
+            "M365-Pakete fehlen. Installieren: uv tool install --force '<synapse>[m365]'", 2
         ) from e
     cache_path = pol.config_dir() / CACHE_FILE
     cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,7 +76,7 @@ def login(policy: pol.Policy) -> dict:
 
 
 def token(policy: pol.Policy) -> str:
-    if env := os.environ.get(ENV_TOKEN):
+    if env := os.environ.get(ENV_TOKEN) or os.environ.get(LEGACY_ENV_TOKEN):
         return env
     app = _app(policy)
     accounts = app.get_accounts()

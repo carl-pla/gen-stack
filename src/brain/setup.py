@@ -22,8 +22,10 @@ from brain.vault import BrainError
 TEMPLATE_PKG = "brain.templates"
 DOT_PREFIX = "dot_"  # Paketdaten ohne Punktdateien: dot_gitignore -> .gitignore
 TEXT_SUFFIXES = {".md", ".json", ".py", ".toml", ".yml", ".yaml", ""}
-MARKER_START = "<!-- gen-stack:rechte:start -->"
-MARKER_END = "<!-- gen-stack:rechte:ende -->"
+MARKER_START = "<!-- synapse:rechte:start -->"
+MARKER_END = "<!-- synapse:rechte:ende -->"
+# alter Produktname
+LEGACY_MARKERS = ("<!-- gen-stack:rechte:start -->", "<!-- gen-stack:rechte:ende -->")
 RIGHTS_FILES = ("AGENTS.md", ".github/copilot-instructions.md")
 
 
@@ -159,7 +161,7 @@ COMMENTS = {
 
 def dump_toml(policy: pol.Policy) -> str:
     data = pol.to_dict(policy)
-    lines = ["# gen-stack Policy: was der Agent darf. Ändern, dann `brain policy apply`.", ""]
+    lines = ["# synapse Policy: was der Agent darf. Ändern, dann `brain policy apply`.", ""]
     for key, value in data.items():
         if not isinstance(value, dict):
             lines.append(f"{key} = {_toml_value(value)}  # {COMMENTS[key]}")
@@ -225,9 +227,10 @@ def _write_json(path: Path, data: dict) -> None:
 
 def _replace_block(text: str, block: str) -> str:
     section = f"{MARKER_START}\n{block}\n{MARKER_END}"
-    start, end = text.find(MARKER_START), text.find(MARKER_END)
-    if start != -1 and end > start:
-        return text[:start] + section + text[end + len(MARKER_END) :]
+    for m_start, m_end in ((MARKER_START, MARKER_END), LEGACY_MARKERS):
+        start, end = text.find(m_start), text.find(m_end)
+        if start != -1 and end > start:
+            return text[:start] + section + text[end + len(m_end) :]
     return text.rstrip("\n") + f"\n\n## Deine Rechte\n\n{section}\n"
 
 

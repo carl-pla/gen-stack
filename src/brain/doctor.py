@@ -50,7 +50,7 @@ def check_install() -> list[Check]:
         out.append(Check(OK, "MCP-Paket installiert"))
     else:
         out.append(Check(FEHLER, "MCP-Paket fehlt (Copilot kann brain nicht nutzen)",
-                         "uv tool install --force '<gen-stack>[m365,mcp,quellen]'"))  # fmt: skip
+                         "uv tool install --force '<synapse>[m365,mcp,quellen]'"))  # fmt: skip
     if _has("keyring"):
         out.append(Check(OK, "Schlüsselbund verfügbar (für Zugangs-Tokens)"))
     else:

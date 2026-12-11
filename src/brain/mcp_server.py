@@ -262,7 +262,7 @@ def build_server(policy: pol.Policy | None = None):
         from mcp.server.fastmcp import FastMCP
     except ImportError as e:
         raise BrainError(
-            "MCP-Paket fehlt. Installieren: uv tool install --force '<gen-stack>[mcp]'", 2
+            "MCP-Paket fehlt. Installieren: uv tool install --force '<synapse>[mcp]'", 2
         ) from e
     server = FastMCP("brain")
     for name, func in tools(policy).items():

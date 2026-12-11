@@ -47,6 +47,6 @@
 |---|---|---|
 | Verifikation | jede Aufgabe | Ziel + Test/Check, iterieren bis grün |
 | Reaktiv | Fehler bemerkt | Regel → Skript/Test/Lint/Policy |
-| Reflexion | Sitzungsende | `/gen-stack:reflect` schlägt Verbesserungen vor |
+| Reflexion | Sitzungsende | `/synapse:reflect` schlägt Verbesserungen vor |
 
 Eskalationsleiter: Satz in AGENTS.md → Skript → Test/Lint → Typ/API/Policy, die den Fehler unmöglich macht.

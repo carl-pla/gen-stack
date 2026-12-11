@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/.gen-stack.json\" ] && [ -f \"$CLAUDE_PROJECT_DIR/scripts/vault_checks.py\" ]; then \"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/scripts/vault_checks.py\" --hook; fi",
+            "command": "if { [ -f \"$CLAUDE_PROJECT_DIR/.synapse.json\" ] || [ -f \"$CLAUDE_PROJECT_DIR/.gen-stack.json\" ]; } && [ -f \"$CLAUDE_PROJECT_DIR/scripts/vault_checks.py\" ]; then \"$(command -v python || command -v python3)\" \"$CLAUDE_PROJECT_DIR/scripts/vault_checks.py\" --hook; fi",
             "timeout": 30,
             "statusMessage": "2brain Vault-Checks..."
           }

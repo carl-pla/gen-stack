@@ -2,7 +2,7 @@
 
 - Plugin-Agents `agents/*.md` aus `src/brain/roles/` (kontext: plugin)
 - Skills aus `src/brain/skills/`: `skills/` (Claude-Plugin) und `.github/skills/`
-  (Copilot im gen-stack-Repo)
+  (Copilot im synapse-Repo)
 
 Aufruf im Repo-Root: uv run python scripts/sync_agents.py
 `tests/test_roles.py` und `tests/test_skills.py` prüfen den Gleichstand.

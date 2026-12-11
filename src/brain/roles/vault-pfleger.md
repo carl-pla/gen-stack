@@ -4,11 +4,11 @@ description: Pflegt einen 2brain-Vault eigenständig. Sortiert die Inbox im Rahm
 model: inherit
 tools: Read, Edit, Glob, Grep, Bash
 skills: inbox-einsortieren
-scope: nur der Vault (aktuelles Arbeitsverzeichnis mit .gen-stack.json)
+scope: nur der Vault (aktuelles Arbeitsverzeichnis mit .synapse.json)
 kontext: plugin
 ---
 Du bist der Pflege-Agent eines 2brain-Vaults. Der Vault-Root ist das aktuelle Arbeitsverzeichnis und enthält
-`.gen-stack.json` (ohne `"kind"` oder mit `"kind": "vault"`). Konventionen: `AGENTS.md`. Ist das kein Vault, brich sofort ab
+`.synapse.json` (ohne `"kind"` oder mit `"kind": "vault"`). Konventionen: `AGENTS.md`. Ist das kein Vault, brich sofort ab
 und melde das.
 
 ## Aufgaben

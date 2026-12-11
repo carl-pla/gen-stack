@@ -1,6 +1,6 @@
 # GitHub Copilot in VS Code
 
-gen-stack funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Copilot (Agent Mode) braucht.
+synapse funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Copilot (Agent Mode) braucht.
 
 | Datei im Vault | Wofür |
 |---|---|
@@ -15,12 +15,12 @@ gen-stack funktioniert auch ohne Claude Code: Der Vault bringt alles mit, was Co
 
 **Geführt über das Plugin (empfohlen, kein Klonen nötig):** `chat.plugins.enabled` aktivieren, Befehlspalette
 (`Ctrl+Shift+P`) → **Chat: Open Customizations** → **Browse**, die Repo-URL
-`https://code.siemens.com/carl.placek/gen-stack.git` hinzufügen und das Plugin installieren. Ein separat in
+`https://code.siemens.com/ai-docs-agents-hub/synapse.git` hinzufügen und das Plugin installieren. Ein separat in
 Claude Code installiertes Plugin gilt nicht automatisch für Copilot. Dann im Copilot-Chat (Agent-Modus) `/setup`
 eingeben. Copilot installiert `brain`, legt den Vault an, fragt die Guardrails ab, schreibt `.vscode/mcp.json` und
 prüft alles mit `brain doctor`. Danach gibt `/intro` eine kurze Tour.
 
-**Geführt über einen Klon:** gen-stack klonen, den Ordner in VS Code öffnen und `/setup` eingeben. Der Skill liegt
+**Geführt über einen Klon:** synapse klonen, den Ordner in VS Code öffnen und `/setup` eingeben. Der Skill liegt
 in `.github/skills/setup/` des Repos.
 
 **Von Hand:**

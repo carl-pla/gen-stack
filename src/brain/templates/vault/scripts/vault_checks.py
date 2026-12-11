@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministische Hard Checks für einen 2brain-Vault.
 
-Ordner für Personen/Organisationen kommen aus `.gen-stack.json` im Vault-Root.
+Ordner für Personen/Organisationen kommen aus `.synapse.json` im Vault-Root.
 
 Nur Standardbibliothek, keine LLM-Logik: gleicher Input -> gleiches Ergebnis.
 
@@ -41,11 +41,12 @@ SKIP_FILES = {"AGENTS.md", "CLAUDE.md", "README.md"}  # Doku, keine Notizen
 
 # Vault-Konfiguration (vom Setup angelegt)
 def load_config() -> dict:
-    cfg_path = VAULT / ".gen-stack.json"
-    try:
-        return json.loads(cfg_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+    for name in (".synapse.json", ".gen-stack.json"):  # zweiter Name: alter Produktname
+        try:
+            return json.loads((VAULT / name).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {}
 
 
 CONFIG = load_config()

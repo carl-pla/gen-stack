@@ -1,6 +1,6 @@
 ---
 name: quellen-import
-description: Richtet Wissensquellen (Azure DevOps/TFS, GitLab, Fluid Topics) persönlich ein, wählt Profile und Kategorien aus und importiert einzeln bestätigte Inhalte mit Metadaten und Dublettenprüfung in 00_Inbox/. Verwenden bei /gen-stack:quellen-import, "quellen einrichten", "quellen importieren", "azure items ins 2brain", "gitlab ins 2brain", "fluid topics importieren".
+description: Richtet Wissensquellen (Azure DevOps/TFS, GitLab, Fluid Topics) persönlich ein, wählt Profile und Kategorien aus und importiert einzeln bestätigte Inhalte mit Metadaten und Dublettenprüfung in 00_Inbox/. Verwenden bei /synapse:quellen-import, "quellen einrichten", "quellen importieren", "azure items ins 2brain", "gitlab ins 2brain", "fluid topics importieren".
 disable-model-invocation: true
 argument-hint: "[azdevops | gitlab | fluidtopics]"
 ---
@@ -15,7 +15,7 @@ Jede Quelle ist strikt nur lesend; Schreiben erfolgt ausschließlich einzeln und
 
 ## 1. Rechte und Status prüfen
 - `brain --version` prüfen. Bei einem Fehler keine erfolgreiche Einrichtung behaupten; den Fehler
-  zeigen und `/gen-stack:setup` zur Reparatur anbieten.
+  zeigen und `/synapse:setup` zur Reparatur anbieten.
 - `brain policy show --json` (oder MCP `rights`) prüfen:
   - Welche Quellen sind aktiv (`gitlab`, `azdevops`, `fluidtopics`)?
   - Ist `schreiben.modus` mindestens `inbox`? Falls `aus`: nur lesen, nicht schreiben.
@@ -90,5 +90,5 @@ Jede Quelle ist strikt nur lesend; Schreiben erfolgt ausschließlich einzeln und
   Bereits importierte IDs werden automatisch erkannt (`duplicate: true`) und nicht überschrieben.
 
 ## 5. Weiterverarbeitung
-- Nach dem Import anbieten, die neuen Rohnotizen mit `/gen-stack:inbox-einsortieren` (oder `/inbox-einsortieren` in Copilot)
+- Nach dem Import anbieten, die neuen Rohnotizen mit `/synapse:inbox-einsortieren` (oder `/inbox-einsortieren` in Copilot)
   im Rahmen der Policy einzusortieren und bei Bedarf in `99_Meta/Dashboards/Dashboard Quellen.md` zu verlinken.

@@ -1,6 +1,6 @@
 ---
 name: devops-dashboard
-description: Lokales Azure-DevOps-Work-Item-Dashboard starten und öffnen. Verwenden bei /gen-stack:devops-dashboard, "Azure Items Dashboard" oder "DevOps Arbeitsübersicht".
+description: Lokales Azure-DevOps-Work-Item-Dashboard starten und öffnen. Verwenden bei /synapse:devops-dashboard, "Azure Items Dashboard" oder "DevOps Arbeitsübersicht".
 disable-model-invocation: true
 ---
 <!-- generiert aus src/brain/skills/devops-dashboard/SKILL.md: dort bearbeiten, nicht hier -->
@@ -16,8 +16,8 @@ lokal im Browser. Die Abteilung muss in der persönlichen Policy freigegeben sei
 über `brain`; keine Items, Profile, Tokens oder Policy-Einstellungen ändern.
 Items mit TFS-Status `Done`, `Closed` oder `Completed` werden ausgeblendet; `Resolved` bleibt sichtbar.
 
-1. `brain --version` prüfen. Fehlt die CLI oder unterstützt sie das Dashboard nicht, auf `/gen-stack:setup` beziehungsweise `/gen-stack:update` verweisen und abbrechen.
-2. `brain policy show` und `brain secret status azdevops` ausführen. Fehler oder fehlende Freigaben beziehungsweise Zugang offen melden. Keine Tokens erfragen, anzeigen oder eingeben und keine Policy ungefragt ändern. Für die Einrichtung auf `/gen-stack:setup quellen` verweisen.
+1. `brain --version` prüfen. Fehlt die CLI oder unterstützt sie das Dashboard nicht, auf `/synapse:setup` beziehungsweise `/synapse:update` verweisen und abbrechen.
+2. `brain policy show` und `brain secret status azdevops` ausführen. Fehler oder fehlende Freigaben beziehungsweise Zugang offen melden. Keine Tokens erfragen, anzeigen oder eingeben und keine Policy ungefragt ändern. Für die Einrichtung auf `/synapse:setup quellen` verweisen.
 3. Standardmäßig `brain devops dashboard` starten. Ein ausdrücklich gewünschter anderer Port kann mit `--port <port>` angegeben werden. Der Server bindet nur an `127.0.0.1`; niemals eine öffentliche Adresse oder Weiterleitung einrichten. Wenn ein dauerhafter Prozess in der aktuellen Umgebung nicht sicher gestartet werden kann, den Befehl für ein eigenes Terminal angeben, statt einen erfolgreichen Start zu behaupten.
 4. Den erfolgreichen Start und die Erreichbarkeit prüfen. Danach `http://127.0.0.1:8765/` beziehungsweise die URL mit dem gewählten Port zum Öffnen anbieten. Einen bereits belegten Port nicht ungeprüft als dieses Dashboard ausgeben; die Fehlermeldung nennen und einen anderen Port vorschlagen.
 5. Abruf-, Berechtigungs-, Verbindungs- und Portfehler unverändert oder verständlich melden; bei HTTP 503 ist die Anzeige gesperrt, nicht leer. Keine Work-Item-Inhalte in Dateien, Logs oder externe Dienste kopieren. Das Dashboard hält Daten im Prozessspeicher und läuft, bis der Prozess beendet wird.
@@ -32,4 +32,4 @@ Items mit TFS-Status `Done`, `Closed` oder `Completed` werden ausgeblendet; `Res
    nennen; TFS-Status und andere Tags nicht umdeuten. Tags werden nur in Azure manuell gepflegt.
 8. Auf Nachfrage erklären: Anhänge und Export sind nur mit lokal gesetztem `export_ordner` in der Policy
    möglich, schreiben nur neue Dateien in `<export_ordner>/<Typ>/<ID Titel>/` und werden erst durch Klick
-   ausgelöst. Danach kann der Benutzer `/gen-stack:devops-topics <Pfad>` selbst starten.
+   ausgelöst. Danach kann der Benutzer `/synapse:devops-topics <Pfad>` selbst starten.

@@ -1,4 +1,4 @@
-# AGENTS.md – gen-stack (Entwicklung)
+# AGENTS.md – synapse (Entwicklung)
 
 Agent-Setup rund um ein persönliches 2brain (Obsidian-Vault): `brain`-CLI mit Guardrails (Policy), Setup,
 Outlook/Teams über Graph, MCP-Hülle, Claude-Code-Plugin. Diese Datei gilt für die Arbeit **an diesem Repo**.

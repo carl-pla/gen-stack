@@ -157,7 +157,7 @@ def test_pull_chat(vault, set_policy):
 
 def test_cli_mail_list_with_env_token(vault, run, set_policy, monkeypatch):
     set_policy(M365_ON)
-    monkeypatch.setenv("GENSTACK_GRAPH_TOKEN", "test-token")
+    monkeypatch.setenv("SYNAPSE_GRAPH_TOKEN", "test-token")
     monkeypatch.setattr(g, "urllib_transport", None)  # Sicherheitsnetz: nie echtes Netz
     fake = FakeGraph({"me/messages": {"value": [MSG]}})
     monkeypatch.setattr(g.Graph, "__init__", _patched_init(fake))

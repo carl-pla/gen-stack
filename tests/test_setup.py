@@ -15,7 +15,7 @@ def test_setup_vault_creates_template(tmp_path, run):
     target = tmp_path / "mein-vault"
     code, _out, _ = run("setup", "vault", str(target), "--name", "Alex")
     assert code == 0
-    for rel in ("AGENTS.md", "CLAUDE.md", ".gen-stack.json", ".gitignore", "Home.md",
+    for rel in ("AGENTS.md", "CLAUDE.md", ".synapse.json", ".gitignore", "Home.md",
                 ".github/copilot-instructions.md", ".vscode/settings.json",
                 "scripts/vault_checks.py", "02_Bereiche/Netzwerk/Personen/.gitkeep"):  # fmt: skip
         assert (target / rel).exists(), rel
@@ -152,3 +152,22 @@ def test_dump_toml_roundtrip():
                        "m365": {"aktiv": True, "client_id": "abc"}})  # fmt: skip
     again = pol.from_dict(tomllib.loads(setup.dump_toml(p)))
     assert pol.to_dict(again) == pol.to_dict(p)
+
+
+def test_legacy_rights_marker_is_replaced():
+    old = "x\n<!-- gen-stack:rechte:start -->\nalt\n<!-- gen-stack:rechte:ende -->\ny\n"
+    new = setup._replace_block(old, "neu")
+    assert "gen-stack" not in new and "neu" in new and "alt" not in new
+    assert new.startswith("x\n") and new.rstrip().endswith("y")
+
+
+def test_legacy_config_dir_is_read_until_new_exists(tmp_path, monkeypatch):
+    from brain import policy
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(policy.sys, "platform", "linux")
+    assert policy.config_dir() == tmp_path / "synapse"
+    (tmp_path / "gen-stack").mkdir()
+    assert policy.config_dir() == tmp_path / "gen-stack"
+    (tmp_path / "synapse").mkdir()
+    assert policy.config_dir() == tmp_path / "synapse"

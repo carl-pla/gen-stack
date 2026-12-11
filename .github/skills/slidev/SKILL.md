@@ -14,11 +14,11 @@ Präsentationen liegen **immer in einem separaten Projektordner außerhalb des 2
 `node_modules` und Build-Artefakte den Obsidian-Vault nicht belasten.
 
 ## 1. Zielordner und Setup prüfen
-- Zielordner vom User bestätigen lassen (z. B. `~/praesentationen/<thema>`, niemals im Vault und nicht im gen-stack-Repo).
+- Zielordner vom User bestätigen lassen (z. B. `~/praesentationen/<thema>`, niemals im Vault und nicht im synapse-Repo).
 - Prüfen, ob im Zielordner bereits ein Slidev-Projekt existiert (`package.json` mit `@slidev/cli` und `slides.md`).
 - Prüfen, ob `node --version` und `npm --version` verfügbar sind (Node.js >= 18 empfohlen).
 - **Keine stille Paketinstallation:** Fehlt Node.js oder Slidev, dem User die Optionen zeigen und Bestätigung einholen:
-  1. **gen-stack-Vorlage anlegen (schnell, überschreibt nichts):**
+  1. **synapse-Vorlage anlegen (schnell, überschreibt nichts):**
      `brain setup slidev "<zielordner>" --titel "<Titel>"`
      Danach im Zielordner (nach OK): `npm install` und `npm run dev`.
   2. **Offizielle Slidev-Starter-Vorlage** (Quelle: `https://de.sli.dev/guide/install.html#starter-vorlage`):

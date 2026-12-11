@@ -1,4 +1,4 @@
-# gen-stack CI: Tests, Lint, Plugin-Manifest.
+# synapse CI: Tests, Lint, Plugin-Manifest.
 # Die Shared Runner von code.siemens erreichen PyPI und npm nicht direkt: Pakete kommen über den internen
 # Artifactory-Spiegel (anonym lesbar). Über CI/CD-Variablen überschreibbar.
 

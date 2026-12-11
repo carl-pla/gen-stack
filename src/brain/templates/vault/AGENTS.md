@@ -1,6 +1,6 @@
 # AGENTS.md – 2brain von {{NAME}}
 
-Persönlicher Obsidian-Vault nach dem **Second-Brain-Ansatz** (PARA + Zettelkasten), angelegt am {{DATUM}} mit `gen-stack`.
+Persönlicher Obsidian-Vault nach dem **Second-Brain-Ansatz** (PARA + Zettelkasten), angelegt am {{DATUM}} mit `synapse`.
 Gilt für alle Agents: Claude Code (`CLAUDE.md` importiert diese Datei) und GitHub Copilot in VS Code.
 
 Sprache der Notizen und Antworten: Deutsch (Englisch erlaubt).

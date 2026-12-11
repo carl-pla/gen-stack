@@ -1,11 +1,11 @@
 ---
 name: uebersicht
-description: Zeigt die grafische gen-stack-Übersicht zu Workflow, Vault-Struktur und geplanter Zusammenarbeit. Verwenden bei /gen-stack:uebersicht oder "gen-stack Architektur zeigen".
+description: Zeigt die grafische synapse-Übersicht zu Workflow, Vault-Struktur und geplanter Zusammenarbeit. Verwenden bei /synapse:uebersicht oder "synapse Architektur zeigen".
 disable-model-invocation: true
 ---
 <!-- generiert aus src/brain/skills/uebersicht/SKILL.md: dort bearbeiten, nicht hier -->
 
-# Grafische gen-stack-Übersicht
+# Grafische synapse-Übersicht
 
 1. Biete die lokale Seite `das Plugin-Root (zwei Ebenen über dem Ordner dieser SKILL.md)/docs/uebersicht.html` als Datei-Link zum Öffnen im Browser an.
    Sie ist statisch, benötigt keinen Server und lädt keine externen Ressourcen.

@@ -14,7 +14,7 @@ from brain.vault import BrainError
 
 def version() -> str:
     try:
-        return metadata.version("gen-stack")
+        return metadata.version("synapse")
     except metadata.PackageNotFoundError:
         return "dev"
 

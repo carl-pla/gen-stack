@@ -126,10 +126,14 @@ def render_copilot(role: Role) -> str:
 
 
 def copilot_enabled(project: Path) -> bool:
-    """Copilot-Agents erzeugen? `.gen-stack.json` -> "copilot_agents", Standard: ja."""
-    try:
-        data = json.loads((project / ".gen-stack.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    """Copilot-Agents erzeugen? `.synapse.json` -> "copilot_agents", Standard: ja."""
+    for name in (".synapse.json", ".gen-stack.json"):  # zweiter Name: alter Produktname
+        try:
+            data = json.loads((project / name).read_text(encoding="utf-8"))
+            break
+        except (OSError, ValueError):
+            continue
+    else:
         return True
     return bool(data.get("copilot_agents", True))
 

@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: Wertet die aktuelle Sitzung aus. Neue Fakten und Learnings landen im Rahmen der Guardrails im 2brain (meist als Inbox-Notiz), dazu Vorschläge, welche Regel besser ein Skript, Test oder eine Policy-Einstellung wäre. Verwenden bei /gen-stack:reflect, am Ende einer Sitzung oder nachdem der User Claude korrigiert hat.
+description: Wertet die aktuelle Sitzung aus. Neue Fakten und Learnings landen im Rahmen der Guardrails im 2brain (meist als Inbox-Notiz), dazu Vorschläge, welche Regel besser ein Skript, Test oder eine Policy-Einstellung wäre. Verwenden bei /synapse:reflect, am Ende einer Sitzung oder nachdem der User Claude korrigiert hat.
 disable-model-invocation: true
 argument-hint: "[optional: Fokus]"
 ---
@@ -29,4 +29,4 @@ Mit `brain search` prüfen, was schon im Vault steht. Nur übernehmen, was der U
 ## 3. Verbessern (nur vorschlagen)
 Eskalationsleiter: Satz in AGENTS.md → Skript → Test/Check (`scripts/vault_checks.py`) → Policy-Einstellung.
 Hat eine Guardrail zu oft gestört oder zu wenig geschützt: konkrete Änderung an `policy.toml` vorschlagen
-(der User setzt sie mit `/gen-stack:setup rechte` um).
+(der User setzt sie mit `/synapse:setup rechte` um).

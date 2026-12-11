@@ -1,12 +1,12 @@
 ---
 name: setup
-description: Richtet gen-stack für dich ein oder ändert die Guardrails. Installiert die brain-CLI, legt deinen eigenen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, was der Agent lesen und schreiben darf, bindet optional Outlook/Teams an und richtet MCP für Copilot sowie die Rechte für Claude Code ein. Verwenden bei {{CMD}}setup, "gen-stack einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
+description: Richtet synapse für dich ein oder ändert die Guardrails. Installiert die brain-CLI, legt deinen eigenen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, was der Agent lesen und schreiben darf, bindet optional Outlook/Teams an und richtet MCP für Copilot sowie die Rechte für Claude Code ein. Verwenden bei {{CMD}}setup, "synapse einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
 disable-model-invocation: true
 ziele: plugin, repo
 argument-hint: "[rechte | quellen | m365]"
 ---
 
-# gen-stack Setup
+# synapse Setup
 
 Modus = der Text nach dem Befehl: leer = Ersteinrichtung, `rechte` = nur Guardrails ändern, `quellen` = nur
 Wissensquellen anbinden, `m365` = nur Outlook/Teams anbinden.
@@ -19,14 +19,14 @@ So arbeitest du:
 - **Befehle** im Terminal ausführen und die Ausgabe prüfen. Nichts raten: Schlägt etwas fehl, Fehlermeldung zeigen
   und den nächsten sinnvollen Schritt vorschlagen.
 - **Geheimnisse** (Tokens, Passwörter) nie im Chat erfragen, nie anzeigen, nie in Dateien schreiben.
-- Das gen-stack-Verzeichnis ist {{ROOT}}.
+- Das synapse-Verzeichnis ist {{ROOT}}.
 
 ## 1. CLI prüfen und installieren
 `brain --version`. Fehlt der Befehl:
 - `uv --version`. Ohne uv: Installationsbefehl nennen und warten, bis der User fertig ist
   (Windows: `winget install astral-sh.uv`, macOS/Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
   Danach muss ein neues Terminal geöffnet werden.
-- Im gen-stack-Verzeichnis: `uv tool install --force ".[m365,mcp,quellen]"`, dann erneut `brain --version`.
+- Im synapse-Verzeichnis: `uv tool install --force ".[m365,mcp,quellen]"`, dann erneut `brain --version`.
   Meldet uv, dass das Tool-Verzeichnis nicht im PATH ist: `uv tool update-shell` ausführen, neues Terminal.
 
 Bei `rechte`: `brain policy show` zeigen, dann direkt zu Schritt 3 und nur ändern, was der User ändern will
@@ -38,7 +38,7 @@ Zeige auf Wunsch die grafische Übersicht unter `{{ROOT}}/docs/uebersicht.html`.
 Frage: **Neuen Vault anlegen** (empfohlen, z. B. `~/2brain`) oder **bestehenden Obsidian-Ordner nutzen**? Dazu Pfad
 und Vorname. Für ein bestehendes Verzeichnis vor jeder Anpassung fragen:
 1. **Bestehende Struktur beibehalten** (Standard): keine Vorlagen und keine Ordner ungefragt ergänzen.
-   Weise darauf hin, dass gen-stack feste Standardpfade wie `00_Inbox` benötigt; ein abweichendes Schema wird
+   Weise darauf hin, dass synapse feste Standardpfade wie `00_Inbox` benötigt; ein abweichendes Schema wird
    nicht automatisch unterstützt. Fehlen benötigte Pfade, eine Ergänzung oder einen separaten neuen Vault anbieten.
 2. **Fehlende Standarddateien ergänzen**: `brain setup vault "<pfad>" --name "<Vorname>" --dry-run` ausführen.
    Die Liste der geplanten und übersprungenen Dateien zeigen und vor dem tatsächlichen Anlegen ausdrücklich
@@ -115,7 +115,7 @@ Claude Code die neuen Werkzeuge kennen. Bei Ablehnung nicht ausführen und die E
 
 ## 6. Outlook und Teams (optional)
 Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrierung (Tenant-ID, Client-ID)?
-- Nein: `docs/m365-app-registrierung.md` aus dem gen-stack-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
+- Nein: `docs/m365-app-registrierung.md` aus dem synapse-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
   aus. Alles andere funktioniert ohne.
 - Ja: `brain policy init --edit --m365 --tenant-id <t> --client-id <c> --mail lesen|aus --teams lesen|aus`, dann
   `brain policy apply` nur nach Bestätigung der Änderungen im Vault. Den Login führt der User **selbst** in einem eigenen Terminal aus: `brain m365 login`

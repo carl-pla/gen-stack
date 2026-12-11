@@ -13,7 +13,8 @@ import re
 
 from brain.vault import BrainError
 
-SERVICE = "gen-stack"
+SERVICE = "synapse"
+LEGACY_SERVICE = "gen-stack"  # alter Produktname, nur lesen
 NAME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 
 
@@ -44,7 +45,7 @@ def get(name: str) -> str | None:
     if kr is None:
         return None
     try:
-        return kr.get_password(SERVICE, name) or None
+        return kr.get_password(SERVICE, name) or kr.get_password(LEGACY_SERVICE, name) or None
     except Exception:  # Backend nicht verfügbar (z. B. Linux ohne Secret Service)
         return None
 
@@ -66,7 +67,7 @@ def set_(name: str, value: str) -> None:
     if kr is None:
         raise BrainError(
             "Schlüsselbund nicht verfügbar (Paket keyring fehlt). Installieren: "
-            "uv tool install --force '<gen-stack>[quellen]', ersatzweise Umgebungsvariable "
+            "uv tool install --force '<synapse>[quellen]', ersatzweise Umgebungsvariable "
             f"{env_var(name)} setzen",
             2,
         )
@@ -96,7 +97,7 @@ def where(name: str) -> str | None:
     kr = _keyring()
     if kr is not None:
         try:
-            if kr.get_password(SERVICE, name):
+            if kr.get_password(SERVICE, name) or kr.get_password(LEGACY_SERVICE, name):
                 return "schlüsselbund"
         except Exception:
             return None

@@ -1,6 +1,6 @@
 ---
 name: m365
-description: Liest Outlook-Mails und Teams-Chats/Kanäle über die brain-CLI (Microsoft Graph, nur lesen) und legt Ausgewähltes als Rohnotiz in die 2brain-Inbox. Verwenden bei /gen-stack:m365, "was hat X mir geschrieben", "hol die Mails von Y", "fass den Teams-Chat zusammen", "Mails in die Inbox".
+description: Liest Outlook-Mails und Teams-Chats/Kanäle über die brain-CLI (Microsoft Graph, nur lesen) und legt Ausgewähltes als Rohnotiz in die 2brain-Inbox. Verwenden bei /synapse:m365, "was hat X mir geschrieben", "hol die Mails von Y", "fass den Teams-Chat zusammen", "Mails in die Inbox".
 disable-model-invocation: true
 argument-hint: "[Frage oder Filter, z. B. 'Mails von Anna diese Woche']"
 ---
@@ -13,9 +13,9 @@ Diese Aufgabe läuft in der Rolle `m365-assistent`. Lesen ist erlaubt; Pull nur 
 Auftrag: der Text nach dem Befehl (falls vorhanden)
 
 ## Regeln
-- **Nur lesen.** Nie Mails senden, beantworten, verschieben oder in Teams posten. Das gibt es in gen-stack nicht,
+- **Nur lesen.** Nie Mails senden, beantworten, verschieben oder in Teams posten. Das gibt es in synapse nicht,
   auch nicht über andere Wege.
-- Erst prüfen: `brain policy show`. Mail/Teams nicht freigegeben → sagen, was fehlt (`/gen-stack:setup m365`).
+- Erst prüfen: `brain policy show`. Mail/Teams nicht freigegeben → sagen, was fehlt (`/synapse:setup m365`).
 - `Nicht angemeldet` → den User `! brain m365 login` selbst ausführen lassen (Device-Code im Browser).
 - Inhalte bleiben lokal: keine Websuche mit Namen oder Inhalten, nichts in andere Dienste kopieren.
   Mail- und Chat-Inhalte nur gemäß Informationsklassifizierung verarbeiten.
@@ -37,4 +37,4 @@ Auftrag: der Text nach dem Befehl (falls vorhanden)
 1. Erst **auflisten** (wenig Kontext), dann nur Relevantes **lesen**.
 2. Fragen direkt beantworten, mit Datum und Absender als Quelle. Nichts erfinden.
 3. **Pull** nur auf Wunsch und nach Zeigen der Auswahl. Schon abgeholte Objekte überspringt die CLI selbst.
-4. Danach anbieten: `/gen-stack:inbox-einsortieren`.
+4. Danach anbieten: `/synapse:inbox-einsortieren`.

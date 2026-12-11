@@ -52,7 +52,9 @@ def config_dir() -> Path:
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return base / "gen-stack"
+    new = base / "synapse"
+    legacy = base / "gen-stack"  # alter Produktname: weiter lesen, solange nichts Neues existiert
+    return legacy if legacy.is_dir() and not new.exists() else new
 
 
 def policy_path() -> Path:
@@ -344,7 +346,7 @@ def sandbox_enabled(policy: Policy, platform: str = sys.platform) -> bool:
 
 
 def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
-    """Die von gen-stack verwalteten Teile einer Claude-Code-settings.json."""
+    """Die von synapse verwalteten Teile einer Claude-Code-settings.json."""
     if not policy.vault:
         raise BrainError("Policy hat keinen 'vault'-Pfad", 2)
     vault = perm_path(policy.vault)
@@ -406,7 +408,7 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
 
 
 def is_managed_rule(rule: str, policy: Policy) -> bool:
-    """Regeln, die gen-stack beim erneuten `apply` ersetzt (alles andere bleibt unangetastet)."""
+    """Regeln, die synapse beim erneuten `apply` ersetzt (alles andere bleibt unangetastet)."""
     vault = perm_path(policy.vault)
     policy_file = perm_path(policy.quelle or policy_path())
     return rule.startswith("Bash(brain ") or f"({vault}/" in rule or f"({policy_file})" in rule

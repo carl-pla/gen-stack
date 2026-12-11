@@ -47,7 +47,7 @@ Exit 2 heißt Bedienfehler (z. B. `BRAIN_PATH` fehlt).
 
 Was erlaubt ist, entscheidet die Policy des Users: `brain policy show` (Schreibmodus `aus`, `inbox`, `einsortieren`
 oder `voll`, gesperrte Ordner, M365). Meldet ein Befehl `Gesperrt durch Policy` (Exit 2), nicht auf andere Tools
-ausweichen, sondern dem User sagen, welche Einstellung fehlt (`/gen-stack:setup rechte`).
+ausweichen, sondern dem User sagen, welche Einstellung fehlt (`/synapse:setup rechte`).
 `brain policy init` und `brain policy apply` nie von sich aus ausführen, nur wenn der User seine Rechte ändern will.
 
 ## Schreiben
@@ -71,5 +71,5 @@ ausweichen, sondern dem User sagen, welche Einstellung fehlt (`/gen-stack:setup 
 
 ## Wenn `brain` fehlt
 
-`command not found`: `/gen-stack:setup` anbieten (installiert die CLI mit `uv tool install`).
+`command not found`: `/synapse:setup` anbieten (installiert die CLI mit `uv tool install`).
 Nicht auf `uv run brain` ausweichen, das scheitert in der Sandbox am uv-Cache.

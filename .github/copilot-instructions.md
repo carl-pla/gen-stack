@@ -1,4 +1,4 @@
-# gen-stack (Installer für dein eigenes 2brain)
+# synapse (Installer für dein eigenes 2brain)
 
 Dieses Repo ist ein **Installer und Werkzeugkasten**, kein Arbeitsordner für Notizen. Wer es in VS Code öffnet,
 will meist sein eigenes 2brain einrichten.
@@ -11,4 +11,4 @@ will meist sein eigenes 2brain einrichten.
   Tokens setzt der User selbst im Terminal (`brain secret set <name>`).
 - Notizen des Users liegen im **Vault**, nicht hier. Für die tägliche Arbeit den Vault-Ordner in VS Code öffnen,
   dort laufen der MCP-Server `brain` und die Vault-Prompts.
-- Am Code von gen-stack nur arbeiten, wenn der User das ausdrücklich will. Dann gilt `AGENTS.md`.
+- Am Code von synapse nur arbeiten, wenn der User das ausdrücklich will. Dann gilt `AGENTS.md`.

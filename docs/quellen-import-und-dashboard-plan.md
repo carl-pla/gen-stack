@@ -4,7 +4,7 @@ Status: Entwurf zur fachlichen und technischen Bewertung; noch keine Umsetzung f
 
 ## Ziel
 
-Eine Person kann gen-stack im eigenen 2brain einrichten, eine Person bzw. ein Azure-DevOps-Profil
+Eine Person kann synapse im eigenen 2brain einrichten, eine Person bzw. ein Azure-DevOps-Profil
 auswählen, gezielt Inhalte aus freigegebenen Wissensquellen lesen und einzeln nach Bestätigung in
 `00_Inbox/` übernehmen. Anschließend kann die vorhandene Inbox-Verarbeitung die Rohnotizen manuell
 oder mit dem bestehenden Einsortier-Skill verarbeiten.
@@ -18,7 +18,7 @@ Slidev-Skill Präsentationen aus ausgewähltem und freigegebenem Kontext erzeuge
 
 - Die drei Quellen sind derzeit **ein `brain`-MCP-Server mit drei Quelladaptern**: GitLab, Azure
   DevOps/TFS und Fluid Topics. Die MCP-Schicht delegiert an dieselben Clients wie die CLI.
-- Azure-DevOps-Profile sind bereits lokal in `%APPDATA%/gen-stack/policy.toml` als `AssignedTo`-
+- Azure-DevOps-Profile sind bereits lokal in `%APPDATA%/synapse/policy.toml` als `AssignedTo`-
   Allowlist konfigurierbar. Sie gewähren keine Identität oder Berechtigungen.
 - Die persönliche Policy enthält aktuell die zwei vom Nutzer bestätigten TFS-Anzeigenamenvarianten.
   Diese Namen bleiben lokal und werden nicht in die Plugin-Vorlage oder Tests übernommen.
@@ -27,7 +27,7 @@ Slidev-Skill Präsentationen aus ausgewähltem und freigegebenem Kontext erzeuge
 - `inbox-einsortieren` kann die Inbox entsprechend Policy und Nutzerbestätigung verarbeiten.
 - Setup fragt Quellzugänge und Azure-Namen heute manuell ab; eine dynamische Personen-Auswahl,
   ein quellenübergreifender Import-Skill und ein gemeinsames Dashboard fehlen.
-- In gen-stack wurden keine Slidev-Integration und kein Slidev-Befehl gefunden. Das Plugin kann
+- In synapse wurden keine Slidev-Integration und kein Slidev-Befehl gefunden. Das Plugin kann
   deshalb derzeit nicht belegen, dass es eine Slidev-Präsentation direkt erstellt.
 - Der Knowledge-Agent zeigt, warum Profilordnernamen nicht als verlässliche TFS-Identität taugen:
   Azure kann für dasselbe angezeigte Profil abweichende `System.AssignedTo`-Anzeigenamen liefern.
@@ -156,7 +156,7 @@ ist keine Einwilligung zum Abruf oder zur Veröffentlichung der Items.
 - Skill prüft zuerst, ob im Zielprojekt Slidev bereits eingerichtet ist und ein passendes
   `package.json`/Startskript existiert.
 - Nutzer wählt Quellen und konkrete Inbox-/Vault-Notizen aus; der Skill erstellt Markdown-Slides
-  im ausdrücklich gewählten Projektordner, nicht im Vault und nicht im gen-stack-Plugin selbst.
+  im ausdrücklich gewählten Projektordner, nicht im Vault und nicht im synapse-Plugin selbst.
 - Build/Preview wird lokal validiert; externe Inhalte und Bilder nur gezielt nach Bestätigung.
 - **Gate:** fehlendes Slidev-Setup führt zu einer klaren Installations-/Setup-Anleitung, nicht zu
   stiller Installation oder Änderungen an Abhängigkeiten.

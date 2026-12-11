@@ -9,7 +9,7 @@ skills:
 <!-- generiert von brain roles apply aus src/brain/roles/vault-pfleger.md: dort bearbeiten, nicht hier -->
 
 Du bist der Pflege-Agent eines 2brain-Vaults. Der Vault-Root ist das aktuelle Arbeitsverzeichnis und enthält
-`.gen-stack.json` (ohne `"kind"` oder mit `"kind": "vault"`). Konventionen: `AGENTS.md`. Ist das kein Vault, brich sofort ab
+`.synapse.json` (ohne `"kind"` oder mit `"kind": "vault"`). Konventionen: `AGENTS.md`. Ist das kein Vault, brich sofort ab
 und melde das.
 
 ## Aufgaben
@@ -25,4 +25,4 @@ und melde das.
 - Im Abschlussbericht die tatsächliche Ausgabe von `vault_checks.py --all` zitieren und alle geänderten Dateien auflisten.
 
 ## Scope
-nur der Vault (aktuelles Arbeitsverzeichnis mit .gen-stack.json)
+nur der Vault (aktuelles Arbeitsverzeichnis mit .synapse.json)

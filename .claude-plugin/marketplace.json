@@ -1,12 +1,12 @@
 {
-  "name": "gen-stack",
+  "name": "synapse",
   "owner": {
     "name": "Carl Placek"
   },
   "description": "Agent-Setup rund um ein persönliches 2brain (Obsidian) mit Guardrails und M365-Anbindung.",
   "plugins": [
     {
-      "name": "gen-stack",
+      "name": "synapse",
       "source": "./",
       "description": "brain-CLI mit Guardrails, Setup, Inbox einsortieren, Outlook/Teams lesen, MCP für Copilot."
     }

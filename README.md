@@ -1,4 +1,4 @@
-# gen-stack
+# synapse
 
 Ein persönliches **2brain** (Obsidian-Vault nach PARA) für Agents, mit **einstellbaren Guardrails**.
 Claude Code und GitHub Copilot können Notizen lesen, neue Notizen in die Inbox legen und Outlook- sowie Teams-Inhalte
@@ -15,16 +15,16 @@ Sie belasten den Kontext also erst, wenn du sie nutzt (CLI vor MCP).
 Das Repo enthält:
 
 - **Python-CLI `brain`** (`src/brain/`): Suchen, Lesen, Inbox, Einsortieren, Setup, Policy, Outlook/Teams, MCP-Server.
-- **Claude-Code-Plugin `gen-stack`** (`skills/`, `agents/`, `hooks/`, `.claude-plugin/`) und sein eigener Marketplace.
+- **Claude-Code-Plugin `synapse`** (`skills/`, `agents/`, `hooks/`, `.claude-plugin/`) und sein eigener Marketplace.
 - **Copilot-Setup** (`.github/`): `/setup`, `/intro` und `/hilfe` direkt im geklonten Repo.
 - **Skill-Quellen** (`src/brain/skills/`): eine Quelle für beide Clients, daraus werden `skills/` und
   `.github/skills/` erzeugt.
 - **Vault-Vorlage** (`src/brain/templates/vault/`): PARA-Ordner, Vorlagen, MOCs, Dashboard, `AGENTS.md`,
   Copilot-Dateien und `vault_checks.py`.
 
-## Für Einsteiger: Was macht gen-stack?
+## Für Einsteiger: Was macht synapse?
 
-gen-stack verbindet deinen persönlichen Notizordner mit einem Agenten. Du kannst Fragen zu deinem Wissen stellen,
+synapse verbindet deinen persönlichen Notizordner mit einem Agenten. Du kannst Fragen zu deinem Wissen stellen,
 neue Rohnotizen sammeln und ausdrücklich freigegebene Quellen einzeln lesen. Der Agent soll dabei nicht selbst
 entscheiden, alle verfügbaren Daten einzusammeln oder zu teilen.
 
@@ -43,7 +43,7 @@ entscheiden, alle verfügbaren Daten einzusammeln oder zu teilen.
 
 ### Grafische Übersicht
 
-Im Plugin `/gen-stack:uebersicht` bzw. im geöffneten gen-stack-Klon `/uebersicht` aufrufen. Die
+Im Plugin `/synapse:uebersicht` bzw. im geöffneten synapse-Klon `/uebersicht` aufrufen. Die
 [grafische Übersichtsseite](docs/uebersicht.html) kann auch als lokale HTML-Datei im Browser geöffnet werden;
 sie braucht keinen Server und lädt keine externen Ressourcen. Wird sie in GitLab nur als Quelltext angezeigt,
 die Datei aus dem Klon bzw. installierten Plugin lokal öffnen. Die Mermaid-Diagramme unten bieten dieselbe
@@ -61,7 +61,7 @@ flowchart LR
 ```
 
 **Heute:** Zugriff nur nach individueller Freigabe und mit den Rechten des jeweiligen Kontos; keine automatische
-Massenübernahme. Die Policy schützt die gen-stack-Werkzeuge, ersetzt aber keine Betriebssystemrechte,
+Massenübernahme. Die Policy schützt die synapse-Werkzeuge, ersetzt aber keine Betriebssystemrechte,
 GitLab-Berechtigungen oder die Regeln deiner Organisation. Der Agent und das verwendete Sprachmodell sehen die
 Inhalte, die du zur Verarbeitung freigibst.
 
@@ -94,19 +94,19 @@ Pfade fehlen, ist ein separater Standard-Vault eine Möglichkeit; die fehlenden 
 
 | Wunsch | Rolle | Ablauf | Ergebnis / Grenze |
 |---|---|---|
-| Einrichten | keine feste Rolle | `/gen-stack:setup` oder `/setup` | Pfad, Struktur, Schreibrechte und optionale Quellen bewusst wählen. |
-| Im eigenen Wissen suchen | `wissens-scout` | Frage im Chat; ggf. `/gen-stack:brain` bzw. `/fragen` im Copilot-Vault | Relevante Stellen gezielt suchen und lesen, statt den ganzen Vault zu laden. |
+| Einrichten | keine feste Rolle | `/synapse:setup` oder `/setup` | Pfad, Struktur, Schreibrechte und optionale Quellen bewusst wählen. |
+| Im eigenen Wissen suchen | `wissens-scout` | Frage im Chat; ggf. `/synapse:brain` bzw. `/fragen` im Copilot-Vault | Relevante Stellen gezielt suchen und lesen, statt den ganzen Vault zu laden. |
 | Eine Rohnotiz festhalten | `inbox-kurator` | `brain inbox add` oder `/notiz` | Neue Datei in `00_Inbox`, nur bei erlaubtem Schreibmodus. |
-| Inbox aufräumen | `inbox-kurator` | `/gen-stack:inbox-einsortieren` bzw. `/inbox-einsortieren` im Copilot-Vault | Vorschlag und Trockenlauf; tatsächliche Änderung nach Freigabe und Policy. |
-| GitLab, TFS oder Fluid Topics | `quellen-importeur` | `/gen-stack:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
-| Mail / Teams | `m365-assistent` | `/gen-stack:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
-| DevOps-Übersicht | `devops-analyst` | `/gen-stack:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
-| Work-Item-Export auswerten | `devops-auswerter` | `/gen-stack:devops-topics` bzw. `/devops-topics` | Export lesen, Suchbegriffe bestätigen lassen, mögliche Fluid-Topics-Treffer zeigen; Ergebnis nur als neue Inbox-Notiz. |
+| Inbox aufräumen | `inbox-kurator` | `/synapse:inbox-einsortieren` bzw. `/inbox-einsortieren` im Copilot-Vault | Vorschlag und Trockenlauf; tatsächliche Änderung nach Freigabe und Policy. |
+| GitLab, TFS oder Fluid Topics | `quellen-importeur` | `/synapse:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
+| Mail / Teams | `m365-assistent` | `/synapse:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
+| DevOps-Übersicht | `devops-analyst` | `/synapse:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
+| Work-Item-Export auswerten | `devops-auswerter` | `/synapse:devops-topics` bzw. `/devops-topics` | Export lesen, Suchbegriffe bestätigen lassen, mögliche Fluid-Topics-Treffer zeigen; Ergebnis nur als neue Inbox-Notiz. |
 | Quellen-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Quellen.md` im Vault | Persönliche Markdown-Übersicht für ausgewählte Einträge; kein Live-Dashboard und kein automatischer Abgleich. |
 | Netzwerk-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Netzwerk.md` im Vault | Markdown-Vorlage für Kontakte und Follow-ups; kein automatischer Datenabruf. |
-| Präsentation | `praesentations-autor` | `/gen-stack:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
-| Plugin verbessern | keine feste Rolle | `/gen-stack:feedback` bzw. `/feedback` | Bereinigter Vorschlag und separater Branch/MR **im Plugin-Repo**, nicht Wissensfreigabe. |
-| Hilfe / Update | keine feste Rolle | `/gen-stack:hilfe`, `/gen-stack:intro`, `/gen-stack:update` bzw. ohne Präfix im Repo | Befehle nachschlagen, Einstieg und Update nach Bestätigung. |
+| Präsentation | `praesentations-autor` | `/synapse:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
+| Plugin verbessern | keine feste Rolle | `/synapse:feedback` bzw. `/feedback` | Bereinigter Vorschlag und separater Branch/MR **im Plugin-Repo**, nicht Wissensfreigabe. |
+| Hilfe / Update | keine feste Rolle | `/synapse:hilfe`, `/synapse:intro`, `/synapse:update` bzw. ohne Präfix im Repo | Befehle nachschlagen, Einstieg und Update nach Bestätigung. |
 
 Die `brain`- und Inbox-Skills sind im Claude-Plugin direkt verfügbar; im Copilot-Vault gibt es entsprechende
 Prompts und MCP-Werkzeuge. Ein Skill ist eine Anleitung, die CLI und die tatsächlichen Quellberechtigungen
@@ -130,7 +130,7 @@ aus `src/brain/roles/` generiert. Für bestehende Copilot-Prompts im Vault-Templ
 als `agent:` eingetragen; ob die installierte VS-Code-Version diesen Kopf tatsächlich auswählt und ob
 Plugin-Agents mitinstalliert werden, bleibt manuell zu prüfen.
 
-**Berechtigungen einfach anpassen:** `/gen-stack:setup rechte` (Copilot im Vault: `/setup rechte`) starten und
+**Berechtigungen einfach anpassen:** `/synapse:setup rechte` (Copilot im Vault: `/setup rechte`) starten und
 den gewünschten Schreibmodus wählen. Für Inbox-Einsortieren muss er `einsortieren` sein. Danach die Änderungen
 mit `brain policy apply` anwenden; die CLI zeigt den wirksamen Stand mit `brain policy show`. Der Modus
 `einsortieren` erlaubt nur `brain move/set --apply` nach einem gezeigten Trockenlauf und ausdrücklicher Freigabe.
@@ -233,7 +233,7 @@ Du brauchst Zugriff auf dieses Repo und **entweder** GitHub Copilot in VS Code *
 
 1. Prüfen, dass die Einstellung `chat.plugins.enabled` aktiv ist.
 2. Befehlspalette (`Ctrl+Shift+P`) → **Chat: Open Customizations** → **Browse**.
-3. Das Plugin über die Repo-URL hinzufügen: `https://code.siemens.com/carl.placek/gen-stack.git`
+3. Das Plugin über die Repo-URL hinzufügen: `https://code.siemens.com/ai-docs-agents-hub/synapse.git`
    und installieren.
 
 Ein Plugin, das du separat in Claude Code installiert hast, steht Copilot **nicht** automatisch zur Verfügung:
@@ -250,19 +250,19 @@ Alternativ (z. B. zum Entwickeln) das Repo klonen und den Ordner öffnen: `/setu
 auch in `.github/skills/`.
 
 ```bash
-git clone https://code.siemens.com/carl.placek/gen-stack.git
-code gen-stack
+git clone https://code.siemens.com/ai-docs-agents-hub/synapse.git
+code synapse
 ```
 
 Danach zeigt `/intro` dein 2brain in fünf Minuten, und `/hilfe` listet alle Befehle. Für die tägliche Arbeit öffnest
 du den **Vault-Ordner** in VS Code.
 
-Mit `/update` im gen-stack-Repo bzw. `/gen-stack:update` im Plugin kannst du später die Installation und
+Mit `/update` im synapse-Repo bzw. `/synapse:update` im Plugin kannst du später die Installation und
 ihre Quelle prüfen und ein Update nach Bestätigung durchführen. Plugin, CLI und MCP-Server sind getrennte
 Komponenten; ein Plugin-Update oder MCP-Neustart kann einen manuellen Schritt erfordern. Der Skill ändert
 weder deinen Vault noch deine persönliche Policy.
 
-Mit `/gen-stack:feedback` im Plugin beziehungsweise `/feedback` im gen-stack-Klon kannst du eine
+Mit `/synapse:feedback` im Plugin beziehungsweise `/feedback` im synapse-Klon kannst du eine
 konkrete Plugin-Verbesserung auf einem separaten Branch umsetzen und als GitLab-Merge-Request
 einreichen. Vor der Weitergabe von Sitzungskontext werden die bereinigten Inhalte bestätigt;
 private Vault-Daten und Zugangsdaten gehören nicht ins Projekt.
@@ -270,14 +270,14 @@ private Vault-Daten und Zugangsdaten gehören nicht ins Projekt.
 ### Mit Claude Code
 
 ```text
-/plugin marketplace add https://code.siemens.com/carl.placek/gen-stack.git
-/plugin install gen-stack@gen-stack
+/plugin marketplace add https://code.siemens.com/ai-docs-agents-hub/synapse.git
+/plugin install synapse@synapse
 ```
 
 Claude Code neu starten, dann:
 
 ```text
-/gen-stack:setup
+/synapse:setup
 ```
 
 Das Setup installiert die CLI (`uv tool install`), legt deinen Vault an oder bindet einen bestehenden an, fragt die
@@ -286,7 +286,7 @@ Guardrails ab, bindet auf Wunsch Outlook/Teams an und erzeugt die Rechte. Danach
 Von Hand, ohne Agent:
 
 ```bash
-uv tool install "gen-stack[m365,mcp,quellen] @ git+https://code.siemens.com/carl.placek/gen-stack.git"
+uv tool install "synapse[m365,mcp,quellen] @ git+https://code.siemens.com/ai-docs-agents-hub/synapse.git"
 brain setup vault ~/2brain --name Alex
 brain policy init --vault ~/2brain --modus inbox
 brain policy apply
@@ -313,7 +313,7 @@ Profile werden nicht automatisch zusammengeführt.
 
 ### Lokale DevOps-Arbeitsübersicht
 
-Im lokalen gen-stack-Repository zunächst `uv sync --extra quellen`, dann ausschließlich die
+Im lokalen synapse-Repository zunächst `uv sync --extra quellen`, dann ausschließlich die
 lokale CLI mit `uv run brain ...` verwenden (ein global installiertes `brain` kann älter sein).
 Voraussetzung ist die einmalig ausdrücklich eingerichtete DevOps-Quelle und das PAT im
 Betriebssystem-Schlüsselbund (`uv run brain secret set azdevops`, selbst im Terminal eingeben).
@@ -351,8 +351,8 @@ Work Items werden nach ID dedupliziert. Historische Trefferzahlen werden nicht z
 Bei 20.000 Query-Treffern oder ungültigen/unvollständigen Batch-Antworten scheitert der Abruf.
 Policy-Freigaben werden vor dem Abruf und bei jeder Anzeige geprüft.
 
-Im Chat führt `/gen-stack:devops-dashboard` (Claude-Plugin) beziehungsweise
-`/devops-dashboard` (Copilot im gen-stack-Klon) durch den Start. Alternativ mit
+Im Chat führt `/synapse:devops-dashboard` (Claude-Plugin) beziehungsweise
+`/devops-dashboard` (Copilot im synapse-Klon) durch den Start. Alternativ mit
 `uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
 `--port 8766`. Der Scope ist für alle Nutzer auf `DI AUT SP SYS IM 4` beschränkt; ohne
 entsprechende lokale Freigabe startet das Dashboard nicht. Andere Policy-Freigaben bleiben unverändert.
@@ -422,7 +422,7 @@ Anhänge abgerufen und nichts geschrieben.
   (nur Auflisten) und `brain devops export <id> [--mit-anhaengen] [--eingabe KEY=TEXT]` bzw. das
   MCP-Tool `devops_export`; für Claude Code immer mit Rückfrage.
 
-Danach manuell `/gen-stack:devops-topics <Pfad der Export-Datei>` (bzw. `/devops-topics` im Klon) starten.
+Danach manuell `/synapse:devops-topics <Pfad der Export-Datei>` (bzw. `/devops-topics` im Klon) starten.
 Der Skill läuft in der Rolle `devops-auswerter`: Er schlägt Suchbegriffe vor, lässt sie bearbeiten und
 bestätigen, sucht dann über die freigegebene Fluid-Topics-Quelle (nur Text, keine Bilder) und zeigt
 **mögliche Treffer** mit Quellen. Das Ergebnis wird nur auf Wunsch als **neue** Notiz in `00_Inbox/`
@@ -434,7 +434,7 @@ Zuerst den manuellen Start samt Schlüsselbundzugriff im eigenen Benutzerkonto t
 Strg+C beenden. Dann in PowerShell, ohne Administratorrechte:
 
 ```powershell
-$repo = (Get-Location).Path # im lokalen gen-stack-Repository ausführen
+$repo = (Get-Location).Path # im lokalen synapse-Repository ausführen
 $brain = (Resolve-Path (Join-Path $repo '.venv\Scripts\brain.exe')).Path
 $action = New-ScheduledTaskAction -Execute $brain -Argument 'devops dashboard'
 $trigger = New-ScheduledTaskTrigger -Daily -At '08:00'
@@ -466,7 +466,7 @@ bis dahin ist die Automatisierung ausstehend.
 | `voll` | + bestehende Notizen bearbeiten (mit Rückfrage). Löschen nie. |
 
 Dazu: gesperrte Ordner (`Passwörter/` immer), Websuche an/aus, Outlook/Teams je `aus`/`lesen`, Zeitraum.
-Ändern: `/gen-stack:setup rechte` oder `policy.toml` bearbeiten → `brain policy apply`.
+Ändern: `/synapse:setup rechte` oder `policy.toml` bearbeiten → `brain policy apply`.
 
 ## Die CLI
 

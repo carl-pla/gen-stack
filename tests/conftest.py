@@ -58,7 +58,7 @@ def policy_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("BRAIN_POLICY", str(path))
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
-    monkeypatch.delenv("GENSTACK_GRAPH_TOKEN", raising=False)
+    monkeypatch.delenv("SYNAPSE_GRAPH_TOKEN", raising=False)
     return path
 
 

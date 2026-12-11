@@ -1,6 +1,6 @@
 # Microsoft 365: App-Registrierung (Text für den IT-Antrag)
 
-gen-stack liest Outlook-Mails und Teams-Nachrichten **im Namen der angemeldeten Person** (delegierte Rechte) über
+synapse liest Outlook-Mails und Teams-Nachrichten **im Namen der angemeldeten Person** (delegierte Rechte) über
 Microsoft Graph. Dafür braucht es eine eigene App-Registrierung in Entra ID. Eine Registrierung reicht für alle
 Kolleg:innen; jede Person meldet sich selbst an und sieht nur ihre eigenen Daten.
 
@@ -48,7 +48,7 @@ brain m365 login      # Code im Browser eingeben
 brain m365 whoami
 ```
 
-Der Token-Cache liegt verschlüsselt im gen-stack-Konfigordner (Windows DPAPI, macOS Keychain, Linux libsecret),
+Der Token-Cache liegt verschlüsselt im synapse-Konfigordner (Windows DPAPI, macOS Keychain, Linux libsecret),
 nie im Vault. Abmelden: `brain m365 logout`.
 
 ## Datenschutz

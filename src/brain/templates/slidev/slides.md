@@ -2,7 +2,7 @@
 theme: default
 title: {{TITEL}}
 info: |
-  Erstellt am {{DATUM}} mit gen-stack + Slidev.
+  Erstellt am {{DATUM}} mit synapse + Slidev.
 drawings:
   persist: false
 transition: slide-left

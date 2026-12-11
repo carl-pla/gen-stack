@@ -4,11 +4,11 @@ Eine Datei regelt alles: `policy.toml`, **außerhalb des Vaults**, damit der Age
 
 | System | Ort |
 |---|---|
-| Windows | `%APPDATA%\gen-stack\policy.toml` |
-| macOS/Linux | `~/.config/gen-stack/policy.toml` |
+| Windows | `%APPDATA%\synapse\policy.toml` |
+| macOS/Linux | `~/.config/synapse/policy.toml` |
 | Override | Umgebungsvariable `BRAIN_POLICY` |
 
-Anlegen per `/gen-stack:setup` oder `brain policy init …`, ändern per `/gen-stack:setup rechte`,
+Anlegen per `/synapse:setup` oder `brain policy init …`, ändern per `/synapse:setup rechte`,
 `brain policy init --edit …` oder von Hand. **Danach immer `brain policy apply`** und Claude Code neu starten.
 
 ## Beispiel

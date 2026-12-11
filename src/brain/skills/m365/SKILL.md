@@ -13,7 +13,7 @@ Diese Aufgabe läuft in der Rolle `m365-assistent`. Lesen ist erlaubt; Pull nur 
 Auftrag: der Text nach dem Befehl (falls vorhanden)
 
 ## Regeln
-- **Nur lesen.** Nie Mails senden, beantworten, verschieben oder in Teams posten. Das gibt es in gen-stack nicht,
+- **Nur lesen.** Nie Mails senden, beantworten, verschieben oder in Teams posten. Das gibt es in synapse nicht,
   auch nicht über andere Wege.
 - Erst prüfen: `brain policy show`. Mail/Teams nicht freigegeben → sagen, was fehlt (`{{CMD}}setup m365`).
 - `Nicht angemeldet` → den User `! brain m365 login` selbst ausführen lassen (Device-Code im Browser).

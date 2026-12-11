@@ -15,4 +15,4 @@ Start-Hub. Von hier aus ist jede Notiz erreichbar.
 - [[Dashboard Netzwerk]]: offene Follow-ups
 - [[Learnings]]: was Claude über die Arbeit mit diesem Vault gelernt hat
 
-Neue Rohnotizen → `00_Inbox/`, dann in Claude: `/gen-stack:inbox-einsortieren`.
+Neue Rohnotizen → `00_Inbox/`, dann in Claude: `/synapse:inbox-einsortieren`.

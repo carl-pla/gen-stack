@@ -1,12 +1,12 @@
 """Skills: eine Quelle (`src/brain/skills/<name>/SKILL.md`) für Claude Code und GitHub Copilot.
 
-- `plugin`: `skills/<name>/SKILL.md` im Plugin (Claude Code), Befehle heißen `/gen-stack:<name>`.
-- `repo`: `.github/skills/<name>/SKILL.md` im gen-stack-Repo. Wer das Repo in VS Code öffnet, hat in
+- `plugin`: `skills/<name>/SKILL.md` im Plugin (Claude Code), Befehle heißen `/synapse:<name>`.
+- `repo`: `.github/skills/<name>/SKILL.md` im synapse-Repo. Wer das Repo in VS Code öffnet, hat in
   Copilot `/setup`, `/intro` und `/hilfe`, ganz ohne Claude Code.
 
 Nur Frontmatter-Felder, die beide Clients kennen (name, description, argument-hint,
 disable-model-invocation), dazu `ziele` (wird beim Erzeugen entfernt). Platzhalter im Text:
-`{{CMD}}` (Befehlspräfix) und `{{ROOT}}` (wo das gen-stack-Verzeichnis liegt).
+`{{CMD}}` (Befehlspräfix) und `{{ROOT}}` (wo das synapse-Verzeichnis liegt).
 Erzeugt wird von `scripts/sync_agents.py`, `tests/test_skills.py` prüft den Gleichstand.
 """
 
@@ -22,10 +22,10 @@ from brain.vault import BrainError, parse_frontmatter
 ZIELE = ("plugin", "repo")
 MARK = "generiert aus src/brain/skills/"
 MAX_DESCRIPTION = 1024  # Grenze in VS Code
-CMD = {"plugin": "/gen-stack:", "repo": "/"}
+CMD = {"plugin": "/synapse:", "repo": "/"}
 ROOT = {
     "plugin": "das Plugin-Root (zwei Ebenen über dem Ordner dieser SKILL.md)",
-    "repo": "der geöffnete Workspace, also dein gen-stack-Klon (mit `pyproject.toml`)",
+    "repo": "der geöffnete Workspace, also dein synapse-Klon (mit `pyproject.toml`)",
 }
 DIRS = {"plugin": Path("skills"), "repo": Path(".github") / "skills"}
 # Konstrukte, die nur ein Client kennt (ADR 16 im software-plugin)
@@ -90,7 +90,7 @@ def render(skill: Skill, ziel: str) -> str:
 
 
 def targets(repo: Path) -> dict[Path, str]:
-    """Alle erzeugten Dateien im gen-stack-Repo: Pfad -> Inhalt."""
+    """Alle erzeugten Dateien im synapse-Repo: Pfad -> Inhalt."""
     return {
         repo / DIRS[ziel] / s.name / "SKILL.md": render(s, ziel)
         for s in builtin()

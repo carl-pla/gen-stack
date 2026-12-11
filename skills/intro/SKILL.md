@@ -1,6 +1,6 @@
 ---
 name: intro
-description: Kurze Einführung in dein 2brain nach dem Setup. Erklärt Aufbau (PARA), deine Guardrails, die verfügbaren Werkzeuge (CLI und MCP) und zeigt drei Beispielfragen zum Ausprobieren. Verwenden bei /gen-stack:intro, "wie funktioniert das", "zeig mir mein 2brain", "einführung".
+description: Kurze Einführung in dein 2brain nach dem Setup. Erklärt Aufbau (PARA), deine Guardrails, die verfügbaren Werkzeuge (CLI und MCP) und zeigt drei Beispielfragen zum Ausprobieren. Verwenden bei /synapse:intro, "wie funktioniert das", "zeig mir mein 2brain", "einführung".
 disable-model-invocation: true
 ---
 <!-- generiert aus src/brain/skills/intro/SKILL.md: dort bearbeiten, nicht hier -->
@@ -10,7 +10,7 @@ disable-model-invocation: true
 Deutsch, freundlich, kurze Abschnitte. Nichts ändern, nur lesen und erklären. Am Ende fragen, ob der User etwas
 direkt ausprobieren will.
 
-Fehlt `brain` (`command not found`) oder meldet `brain doctor` keinen Vault: sagen, dass erst /gen-stack:setup nötig
+Fehlt `brain` (`command not found`) oder meldet `brain doctor` keinen Vault: sagen, dass erst /synapse:setup nötig
 ist, und aufhören.
 
 ## 1. Was ist das?
@@ -30,7 +30,7 @@ Die Ordner so erklären, ein Satz je Ordner:
 
 ## 3. Deine Guardrails
 `brain policy show` ausführen und in 3–5 Stichpunkten zusammenfassen: Schreibmodus, Rückfrage, gesperrte Ordner,
-Websuche, Outlook/Teams. Ein Satz, wie man sie ändert: /gen-stack:setup rechte.
+Websuche, Outlook/Teams. Ein Satz, wie man sie ändert: /synapse:setup rechte.
 
 ## 4. Werkzeuge
 - **CLI** (für jeden Agent im Terminal): `brain search`, `brain read`, `brain related`, `brain inbox add`,
@@ -39,7 +39,7 @@ Websuche, Outlook/Teams. Ein Satz, wie man sie ändert: /gen-stack:setup rechte.
   `rights`, je nach Rechten `inbox_add`, M365-Tools und Quellen-Tools). Jeder Aufruf prüft deine Policy.
 - **Wissensquellen** (nur die freigegebenen, siehe Rechte): `brain gitlab …` / `gitlab_*`,
   `brain devops meine|item` / `devops_*`, `brain ft suche|inhalt` / `ft_*`.
-- **Befehle im Chat:** /gen-stack:hilfe zeigt alle.
+- **Befehle im Chat:** /synapse:hilfe zeigt alle.
 
 ## 5. Ausprobieren
 Drei Beispiele anbieten, passend zu den Bereichen aus `AGENTS.md` (`brain read AGENTS` zeigt „Über mich“):

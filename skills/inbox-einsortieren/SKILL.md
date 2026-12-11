@@ -1,6 +1,6 @@
 ---
 name: inbox-einsortieren
-description: Sortiert Rohnotizen aus 00_Inbox/ des 2brain-Vaults ein, im Rahmen der Guardrails (Policy). Schlägt Zielordner und Frontmatter vor, zeigt Trockenläufe und führt erst nach OK aus. Verwenden bei /gen-stack:inbox-einsortieren, "inbox einsortieren", "einsortieren", "inbox verarbeiten".
+description: Sortiert Rohnotizen aus 00_Inbox/ des 2brain-Vaults ein, im Rahmen der Guardrails (Policy). Schlägt Zielordner und Frontmatter vor, zeigt Trockenläufe und führt erst nach OK aus. Verwenden bei /synapse:inbox-einsortieren, "inbox einsortieren", "einsortieren", "inbox verarbeiten".
 disable-model-invocation: true
 ---
 <!-- generiert aus src/brain/skills/inbox-einsortieren/SKILL.md: dort bearbeiten, nicht hier -->
@@ -14,7 +14,7 @@ Regeln und `## Eigene Zuordnungen` stehen in `AGENTS.md` im Vault: zuerst `brain
 ## 1. Rechte klären
 `brain policy show --json` → `schreiben.modus`:
 - `aus` oder `inbox`: Einsortieren ist gesperrt. Nur einen **Vorschlag** als Liste machen (Notiz → Ordner, Felder)
-  und sagen, dass dafür `einsortieren` nötig ist (`/gen-stack:setup rechte`).
+  und sagen, dass dafür `einsortieren` nötig ist (`/synapse:setup rechte`).
 - `einsortieren`: `brain set` + `brain move`, erst Trockenlauf, `--apply` nach OK.
 - `voll`: zusätzlich bestehende Notizen ergänzen (Backlinks, Gesprächsnotizen), jede Änderung braucht OK.
 
@@ -53,4 +53,4 @@ Ist Dateizugriff erlaubt: im Vault `python scripts/vault_checks.py --all`. Beric
 Beauftragt eine Routine ausdrücklich den „Auto-Lauf", gibt es keine Freigabe: Schritte 1–3 normal, Schritt 4 nur als Trockenlauf,
 nie `--apply`. Das Ergebnis ist **eine** Notiz `brain inbox add --title "Vorschlag YYYY-MM-DD"` mit Liste Notiz → Ziel, Feldern und
 `## Offene Fragen`. Leere Inbox: nichts tun. Keine Websuche, keine Netzwerk-/Siemens-Inhalte im Bericht. Die Ausführung folgt erst
-durch `/gen-stack:inbox-einsortieren` mit OK.
+durch `/synapse:inbox-einsortieren` mit OK.

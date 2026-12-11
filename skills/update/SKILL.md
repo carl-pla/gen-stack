@@ -1,11 +1,11 @@
 ---
 name: update
-description: Prüft und aktualisiert gen-stack und die brain-CLI nach Bestätigung, ohne persönliche Policy oder Vault zu verändern. Verwenden bei /gen-stack:update, "gen-stack aktualisieren", "brain update", "neueste gen-stack Version".
+description: Prüft und aktualisiert synapse und die brain-CLI nach Bestätigung, ohne persönliche Policy oder Vault zu verändern. Verwenden bei /synapse:update, "synapse aktualisieren", "brain update", "neueste synapse Version".
 disable-model-invocation: true
 ---
 <!-- generiert aus src/brain/skills/update/SKILL.md: dort bearbeiten, nicht hier -->
 
-# gen-stack aktualisieren
+# synapse aktualisieren
 
 Dieser Skill wird ausdrücklich gestartet. Er läuft nicht automatisch im Hintergrund. Behandle Plugin,
 `brain`-CLI und laufenden MCP-Server als getrennte Komponenten.
@@ -13,8 +13,8 @@ Dieser Skill wird ausdrücklich gestartet. Er läuft nicht automatisch im Hinter
 ## 1. Installation und Quelle feststellen
 
 - `brain --version`, `uv --version` und `uv tool list` prüfen. Fehlt ein Befehl, den Fehler melden und
-  `/gen-stack:setup` anbieten. Keine Pakete installieren oder Einstellungen ändern.
-- Die Herkunft der CLI anhand des `gen-stack`-Eintrags in der uv-Tool-Installation und ihrer
+  `/synapse:setup` anbieten. Keine Pakete installieren oder Einstellungen ändern.
+- Die Herkunft der CLI anhand des `synapse`-Eintrags in der uv-Tool-Installation und ihrer
   Installationsmetadaten feststellen. Bei Bedarf `uv tool dir` verwenden. Nur Herkunft, Pfad,
   Versionsnummer und ob die Installation editierbar ist ausgeben; nie Tokens oder URLs mit
   Zugangsdaten ausgeben. Herkunft unklar: anhalten und den Nutzer fragen.
@@ -40,7 +40,7 @@ Dieser Skill wird ausdrücklich gestartet. Er läuft nicht automatisch im Hinter
 
 ## 3. Nach Bestätigung aktualisieren
 
-- Bei einer normalen uv-Tool-Installation aus der gewünschten Quelle `uv tool upgrade gen-stack`
+- Bei einer normalen uv-Tool-Installation aus der gewünschten Quelle `uv tool upgrade synapse`
   ausführen. Besteht eine Versions- oder Git-Ref-Pin, erst nach gesonderter Entscheidung ändern.
 - Bei einem sauberen editierbaren Checkout auf `main` nach Bestätigung dort
   `git pull --ff-only <remote> main` ausführen. Schlägt das fehl, Fehlermeldung zeigen und stoppen.

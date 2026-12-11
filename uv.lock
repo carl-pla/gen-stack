@@ -344,7 +344,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gen-stack"
+name = "synapse"
 version = "0.9.13"
 source = { editable = "." }
 

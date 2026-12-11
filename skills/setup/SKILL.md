@@ -1,12 +1,12 @@
 ---
 name: setup
-description: Richtet gen-stack für dich ein oder ändert die Guardrails. Installiert die brain-CLI, legt deinen eigenen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, was der Agent lesen und schreiben darf, bindet optional Outlook/Teams an und richtet MCP für Copilot sowie die Rechte für Claude Code ein. Verwenden bei /gen-stack:setup, "gen-stack einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
+description: Richtet synapse für dich ein oder ändert die Guardrails. Installiert die brain-CLI, legt deinen eigenen 2brain-Vault (Obsidian, PARA) an oder bindet einen bestehenden an, fragt ab, was der Agent lesen und schreiben darf, bindet optional Outlook/Teams an und richtet MCP für Copilot sowie die Rechte für Claude Code ein. Verwenden bei /synapse:setup, "synapse einrichten", "2brain anlegen", "Rechte ändern", "Guardrails anpassen".
 disable-model-invocation: true
 argument-hint: "[rechte | quellen | m365]"
 ---
 <!-- generiert aus src/brain/skills/setup/SKILL.md: dort bearbeiten, nicht hier -->
 
-# gen-stack Setup
+# synapse Setup
 
 Modus = der Text nach dem Befehl: leer = Ersteinrichtung, `rechte` = nur Guardrails ändern, `quellen` = nur
 Wissensquellen anbinden, `m365` = nur Outlook/Teams anbinden.
@@ -19,14 +19,14 @@ So arbeitest du:
 - **Befehle** im Terminal ausführen und die Ausgabe prüfen. Nichts raten: Schlägt etwas fehl, Fehlermeldung zeigen
   und den nächsten sinnvollen Schritt vorschlagen.
 - **Geheimnisse** (Tokens, Passwörter) nie im Chat erfragen, nie anzeigen, nie in Dateien schreiben.
-- Das gen-stack-Verzeichnis ist das Plugin-Root (zwei Ebenen über dem Ordner dieser SKILL.md).
+- Das synapse-Verzeichnis ist das Plugin-Root (zwei Ebenen über dem Ordner dieser SKILL.md).
 
 ## 1. CLI prüfen und installieren
 `brain --version`. Fehlt der Befehl:
 - `uv --version`. Ohne uv: Installationsbefehl nennen und warten, bis der User fertig ist
   (Windows: `winget install astral-sh.uv`, macOS/Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
   Danach muss ein neues Terminal geöffnet werden.
-- Im gen-stack-Verzeichnis: `uv tool install --force ".[m365,mcp,quellen]"`, dann erneut `brain --version`.
+- Im synapse-Verzeichnis: `uv tool install --force ".[m365,mcp,quellen]"`, dann erneut `brain --version`.
   Meldet uv, dass das Tool-Verzeichnis nicht im PATH ist: `uv tool update-shell` ausführen, neues Terminal.
 
 Bei `rechte`: `brain policy show` zeigen, dann direkt zu Schritt 3 und nur ändern, was der User ändern will
@@ -38,7 +38,7 @@ Zeige auf Wunsch die grafische Übersicht unter `das Plugin-Root (zwei Ebenen ü
 Frage: **Neuen Vault anlegen** (empfohlen, z. B. `~/2brain`) oder **bestehenden Obsidian-Ordner nutzen**? Dazu Pfad
 und Vorname. Für ein bestehendes Verzeichnis vor jeder Anpassung fragen:
 1. **Bestehende Struktur beibehalten** (Standard): keine Vorlagen und keine Ordner ungefragt ergänzen.
-   Weise darauf hin, dass gen-stack feste Standardpfade wie `00_Inbox` benötigt; ein abweichendes Schema wird
+   Weise darauf hin, dass synapse feste Standardpfade wie `00_Inbox` benötigt; ein abweichendes Schema wird
    nicht automatisch unterstützt. Fehlen benötigte Pfade, eine Ergänzung oder einen separaten neuen Vault anbieten.
 2. **Fehlende Standarddateien ergänzen**: `brain setup vault "<pfad>" --name "<Vorname>" --dry-run` ausführen.
    Die Liste der geplanten und übersprungenen Dateien zeigen und vor dem tatsächlichen Anlegen ausdrücklich
@@ -101,7 +101,7 @@ brain policy init --edit --quelle-an gitlab --gitlab-url "<url>" --gitlab-gruppe
 Ohne freigegebene Person funktionieren nur eigene Items (`@Me`).
 Vor einer Abfrage fremder Items die Person, den Filter (z. B. Typ/Status) und das Limit nennen und bestätigen lassen.
 GitLab-Gruppenfilter analog nur auf die angefragten Gruppen setzen.
-Für den gezielten Import ins 2brain steht danach `/gen-stack:quellen-import` bereit, für Präsentationen `/gen-stack:slidev`.
+Für den gezielten Import ins 2brain steht danach `/synapse:quellen-import` bereit, für Präsentationen `/synapse:slidev`.
 **Tokens** (nie im Chat): Erkläre, welchen Token der User anlegen soll, und dass er ihn **selbst** in einem eigenen
 Terminal eingibt. Die Eingabe bleibt unsichtbar und landet im Schlüsselbund des Betriebssystems:
 - GitLab: Personal Access Token mit nur `read_api` (Einstellungen → Access Tokens), dann `brain secret set gitlab`.
@@ -115,7 +115,7 @@ Claude Code die neuen Werkzeuge kennen. Bei Ablehnung nicht ausführen und die E
 
 ## 6. Outlook und Teams (optional)
 Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrierung (Tenant-ID, Client-ID)?
-- Nein: `docs/m365-app-registrierung.md` aus dem gen-stack-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
+- Nein: `docs/m365-app-registrierung.md` aus dem synapse-Verzeichnis zeigen (Text für den IT-Antrag), M365 bleibt
   aus. Alles andere funktioniert ohne.
 - Ja: `brain policy init --edit --m365 --tenant-id <t> --client-id <c> --mail lesen|aus --teams lesen|aus`, dann
   `brain policy apply` nur nach Bestätigung der Änderungen im Vault. Den Login führt der User **selbst** in einem eigenen Terminal aus: `brain m365 login`
@@ -128,5 +128,5 @@ Frage: **Mail**, **Teams**, beides oder nichts? Gibt es schon eine App-Registrie
   - **Copilot (VS Code):** den Vault-Ordner öffnen (`code "<pfad>"`), unter „MCP-Server“ `brain` starten bzw.
     vertrauen. Im Chat (Agent-Modus) stehen dann die Prompts `/fragen`, `/inbox-einsortieren`, `/m365-abholen`.
   - **Claude Code:** im Vault-Ordner neu starten, erst dann greifen die Rechte.
-- Zum Schluss /gen-stack:intro anbieten: eine kurze Tour durch das eigene 2brain.
-- Rechte später ändern: /gen-stack:setup rechte, oder `policy.toml` von Hand bearbeiten und `brain policy apply`.
+- Zum Schluss /synapse:intro anbieten: eine kurze Tour durch das eigene 2brain.
+- Rechte später ändern: /synapse:setup rechte, oder `policy.toml` von Hand bearbeiten und `brain policy apply`.
