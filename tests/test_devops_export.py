@@ -359,11 +359,52 @@ def test_export_follows_template_and_marks_missing(vault):
     ]
     assert "SIPS-123" in text and "- [ ] Eigene Aufgabe" in text
     assert "- [ ] Prüfen, ob Tooltips notwendig" in text
-    assert text.count(export.MISSING) == 5  # nur verortung ist befüllt, todos hat Standardliste
+    assert (
+        text.count(export.MISSING) == 2
+    )  # nur Terminologie und Offene Fragen sind nicht ableitbar
     assert 'source_id: "azdevops:42"' in text and "source_system: azdevops" in text
-    assert "Beschreibung" in text and "Custom.X" in text and "Doku-Status: Im Review" in text
+    assert "Doku-Status: Im Review" in text and "Work-Item-Daten" not in text
     assert "a.txt: gespeichert" in text and "x.exe: übersprungen" in text
     assert "Anhänge wurden nicht geladen" not in text
+
+
+def test_prefill_uses_azure_fields_and_explicit_input_wins(vault):
+    item = work_item()
+    item["fields"]["System.AreaPath"] = "Test\\Doku"
+    rows = [{"label": "SIPS-ID", "feld": "Custom.Sips", "wert": "S-1"}]
+    pre = export.prefill_sections(item, f"{BASE}/x/42", rows, ["- 2026-01-01 A: Status"])
+    assert pre["verortung"].startswith(f"Azure-Item: {BASE}/x/42")
+    assert "Bereich: Test\\Doku" in pre["verortung"] and "**SIPS-ID**: S-1" in pre["verortung"]
+    assert "Doku-Status: Im Review" in pre["stand"] and pre["entscheidungen"].startswith("- 2026")
+    assert "### Beschreibung\nBeschreibung" in pre["grundlagen"]
+    assert "terminologie" not in pre and "fragen" not in pre
+
+    path = export.export_item(
+        vault, make_policy(vault), FakeClient(), item, {"stand": ""}, rows, [], None
+    )
+    text = (vault / path).read_text(encoding="utf-8")
+    assert "**SIPS-ID**: S-1" in text and "Zuletzt geändert" not in text  # leerer Stand bleibt leer
+
+
+def test_list_exports_reads_local_items_only(vault):
+    policy = make_policy(vault)
+    export.export_item(vault, policy, FakeClient(), work_item(), {}, [], [], None)
+    export.export_item(vault, policy, FakeClient(), work_item(7, "Task", "Zweit"), {}, [], [], None)
+    (vault / EXPORT_DIR / "Bug" / "42 Ein Titel" / "notiz.md").write_text("x", encoding="utf-8")
+    rows = export.list_exports(vault, policy)
+    assert [r["id"] for r in rows] == [42, 7]
+    assert rows[0]["typ"] == "Bug" and rows[0]["titel"] == "Ein Titel"
+    assert rows[0]["url"] == f"{BASE}/Test/_workitems/edit/42"
+    assert rows[0]["pfad"] == f"{EXPORT_DIR}/Bug/42 Ein Titel/Export 42.md"
+    with pytest.raises(BrainError, match="nicht freigegeben"):
+        export.list_exports(vault, make_policy(vault, export_ordner=""))
+
+
+def test_ablage_command_is_read_only_allowed_when_export_is_enabled(vault):
+    on = pol.claude_settings(make_policy(vault))["permissions"]
+    off = pol.claude_settings(make_policy(vault, export_ordner=""))["permissions"]
+    assert "Bash(brain devops ablage:*)" in on["allow"]
+    assert "Bash(brain devops ablage:*)" in off["deny"]
 
 
 def test_export_marks_attachments_not_loaded_and_failed_sources(vault):
@@ -372,7 +413,7 @@ def test_export_marks_attachments_not_loaded_and_failed_sources(vault):
     )
     text = (vault / path).read_text(encoding="utf-8")
     assert "Anhänge wurden nicht geladen" in text
-    assert "Abruf fehlgeschlagen" in text and "Abruf des Verlaufs fehlgeschlagen" in text
+    assert "Abruf fehlgeschlagen" in text and "Verlauf: Abruf fehlgeschlagen" in text
 
 
 def test_second_export_is_refused_and_keeps_file(vault):

@@ -305,16 +305,59 @@ def _block(text: str) -> str:
     return text.strip() if text and text.strip() else MISSING
 
 
+def prefill_sections(
+    work_item: dict,
+    web_url: str,
+    additional: list[dict] | None,
+    history: list[str] | None,
+) -> dict[str, str]:
+    """Abschnittstexte nur aus vorhandenen Azure-Feldern; Terminologie und Fragen bleiben leer."""
+    f = work_item["fields"]
+    assigned = f.get("System.AssignedTo")
+    if isinstance(assigned, dict):
+        assigned = assigned.get("displayName")
+    tags = f.get("System.Tags") or ""
+    changed = str(f.get("System.ChangedDate") or "")[:10]
+    verortung = [
+        f"Azure-Item: {web_url}",
+        f"ID: {work_item['id']} · Typ: {f.get('System.WorkItemType') or '-'}",
+    ]
+    for field, label in (("System.AreaPath", "Bereich"), ("System.IterationPath", "Iteration")):
+        if f.get(field):
+            verortung.append(f"{label}: {f[field]}")
+    if additional is None:
+        verortung.append("Additional Info: Abruf fehlgeschlagen oder Reiter nicht verfügbar.")
+    else:
+        verortung += [f"- **{row['label']}**: {row['wert']}" for row in additional]
+    stand = [
+        f"Status: {f.get('System.State') or '-'} · Zugewiesen: {assigned or '-'}",
+        f"Doku-Status: {editorial_status(tags)} · Tags: {tags or '-'}",
+    ]
+    if changed:
+        stand.append(f"Zuletzt geändert in Azure: {changed}")
+    entscheidungen = ["Verlauf: Abruf fehlgeschlagen."] if history is None else [*history]
+    grundlagen = []
+    for field, label in TEXTFELDER.items():
+        raw = f.get(field) or ""
+        text = html_to_text(raw).strip() if isinstance(raw, str) else ""
+        if text:
+            grundlagen += [f"### {label}", text, ""]
+    return {
+        "verortung": "\n".join(verortung),
+        "stand": "\n".join(stand),
+        "entscheidungen": "\n".join(entscheidungen),
+        "grundlagen": "\n".join(grundlagen).strip(),
+    }
+
+
 def render_markdown(
     work_item: dict,
     web_url: str,
     inputs: dict[str, str],
-    additional: list[dict] | None,
-    history: list[str] | None,
     files: list[FileResult] | None,
     now: datetime | None = None,
 ) -> str:
-    """Item-Daten, Eingaben, Anhangsverweise nach `template.md`. Nichts wird erfunden."""
+    """Abschnitte (Eingaben), Anhangsverweise nach `template.md`. Nichts wird erfunden."""
     now = now or datetime.now()
     f = work_item["fields"]
     item_id = work_item["id"]
@@ -350,24 +393,6 @@ def render_markdown(
                 lines += ["", own]
         else:
             lines.append(_block(inputs.get(key, "")))
-    lines += ["", "## 📋 Work-Item-Daten (Azure)", ""]
-    for field, label in TEXTFELDER.items():
-        raw = f.get(field) or ""
-        text = html_to_text(raw).strip() if isinstance(raw, str) else ""
-        lines += [f"### {label}", "", text or "Nicht vorhanden.", ""]
-    lines.append("### Additional Info")
-    lines.append("")
-    if additional is None:
-        lines.append("Abruf fehlgeschlagen oder Reiter nicht verfügbar.")
-    elif not additional:
-        lines.append("Keine befüllten Felder.")
-    else:
-        lines += [f"- **{row['label']}** (`{row['feld']}`): {row['wert']}" for row in additional]
-    lines += ["", "### Verlauf (letzte Ereignisse)", ""]
-    if history is None:
-        lines.append("Abruf des Verlaufs fehlgeschlagen.")
-    else:
-        lines += history or ["Keine Ereignisse vorhanden."]
     lines += ["", "## 📎 Anhänge", ""]
     if files is None:
         lines.append("Anhänge wurden nicht geladen.")
@@ -393,12 +418,15 @@ def export_item(
     files: list[FileResult] | None,
     now: datetime | None = None,
 ) -> str:
-    """Schreibt `Export <ID>.md` neben die Anhänge. Gibt den Vault-relativen Pfad zurück."""
+    """Schreibt `Export <ID>.md` neben die Anhänge. Gibt den Vault-relativen Pfad zurück.
+
+    Abschnitte, die nicht in `inputs` stehen, werden aus den Azure-Daten vorbelegt;
+    ein vorhandener (auch leerer) Eintrag gilt als bewusste Eingabe."""
     policy.require("devops_export")
     folder = _folder_for(root, policy, work_item)
-    content = render_markdown(
-        work_item, client.web_url(work_item["id"]), inputs, additional, history, files, now
-    )
+    web_url = client.web_url(work_item["id"])
+    merged = {**prefill_sections(work_item, web_url, additional, history), **inputs}
+    content = render_markdown(work_item, web_url, merged, files, now)
     result = _write_new(folder, root, export_filename(work_item["id"]), content.encode("utf-8"))
     if result.status == "vorhanden":
         raise BrainError(
@@ -407,6 +435,47 @@ def export_item(
     if result.status != "gespeichert":
         raise BrainError(f"Export fehlgeschlagen: {result.detail}")
     return result.path
+
+
+def target_path(policy: pol.Policy, work_item: dict) -> str:
+    """Vault-relativer Zielpfad der Export-Datei (ein vorhandener ID-Ordner kann abweichen)."""
+    fields = work_item["fields"]
+    kind, name = item_parts(
+        fields.get("System.WorkItemType") or "", work_item["id"], fields.get("System.Title") or ""
+    )
+    base = nfc(policy.azdevops.export_ordner)
+    return f"{base}/{kind}/{name}/{export_filename(work_item['id'])}"
+
+
+def list_exports(root: Path, policy: pol.Policy) -> list[dict]:
+    """Lokale Exporte unter `export_ordner` (nur lesen): ID, Typ, Titel, Azure-URL, Vault-Pfad."""
+    policy.require("devops_export")
+    base = root.resolve() / nfc(policy.azdevops.export_ordner)
+    found = []
+    if base.is_symlink() or not base.is_dir():
+        return found
+    for path in base.glob("*/*/Export *.md"):
+        match = re.fullmatch(r"Export ([0-9]+)\.md", path.name)
+        rel = vault.rel(root.resolve(), path)
+        if not match or path.is_symlink() or not path.is_file() or policy.blocked(rel):
+            continue
+        try:
+            with path.open(encoding="utf-8", errors="replace") as f:
+                head = f.read(4096)
+        except OSError:
+            continue
+        url = re.search(r'^source_url: "(.*)"$', head, re.MULTILINE)
+        title = re.search(r"^# (?:[^:\n]+): (.*)$", head, re.MULTILINE)
+        found.append(
+            {
+                "id": int(match.group(1)),
+                "typ": path.parent.parent.name,
+                "titel": title.group(1).strip() if title else "",
+                "url": url.group(1) if url else "",
+                "pfad": rel,
+            }
+        )
+    return sorted(found, key=lambda row: row["id"], reverse=True)
 
 
 def run_export(

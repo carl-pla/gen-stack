@@ -242,6 +242,17 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
 
         out["devops_export"] = devops_export
 
+        def devops_ablage():
+            """Lokal exportierte Work Items im Vault-Ordner export_ordner auflisten (nur lesen):
+            ID, Typ, Titel, Azure-URL und Vault-Pfad der Export-Datei zur Auswahl."""
+            from brain import devops_export as export
+
+            current = pol.load()
+            current.require("devops_export")
+            return export.list_exports(vault.vault_root(), current)
+
+        out["devops_ablage"] = devops_ablage
+
     if policy.allows("quelle_fluidtopics"):
 
         def ft_suche(begriff: str, sprache: str = "", limit: int = 10):

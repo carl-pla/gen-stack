@@ -138,7 +138,7 @@ def topics_commands(path: str) -> list[tuple[str, str, str]]:
     clean = path.replace('"', "")
     return [
         ("cmd-copilot", "Copilot in VS Code: Befehl", "/devops-topics"),
-        ("cmd-path", "Pfad (Copilot fragt danach, dort einfügen)", clean),
+        ("cmd-path", "Pfad (optional, sonst Auswahl aus der lokalen Liste)", clean),
         (
             "cmd-plugin",
             "Nur Claude-Code-Plugin: ganzer Befehl",
@@ -155,6 +155,7 @@ def render_actions(
     form: dict[str, str],
     notice: str,
     export_path: str = "",
+    target: str = "",
 ) -> str:
     """Anhänge laden und Export: nur Formulare ohne Skript, jede Aktion ein Klick."""
     note = f'<p role="status"><strong>{_text(notice)}</strong></p>' if notice else ""
@@ -179,7 +180,7 @@ def render_actions(
     fields = "".join(
         f'<h3><label for="f-{key}">{_text(title)}</label></h3>'
         f"<p><small>{_text(hint)}</small></p>"
-        f'<textarea id="f-{key}" name="{key}" rows="4" cols="80" maxlength="20000">'
+        f'<textarea id="f-{key}" name="{key}" rows="8" cols="80" maxlength="20000">'
         f"{_text(form.get(key, ''))}</textarea>"
         for key, title, hint in devops_export.SECTIONS
     )
@@ -205,12 +206,13 @@ def render_actions(
 <p>Anhänge werden erst nach Klick abgerufen und neben dem Export gespeichert
 (nur neue Dateien, nichts wird überschrieben).</p>
 <button type="submit" formaction="/item/{item_id}/attachments">Anhänge laden</button></section>
-<section><h2>Eingaben für den Export</h2>
-<p>Leere Felder werden im Export als fehlend gekennzeichnet; nichts wird erfunden.</p>
+<section><h2>Export-Abschnitte</h2>
+<p>Aus dem Azure-Item vorbefüllt (nur vorhandene Felder, nichts erfunden). Du kannst alles
+bearbeiten; leere Felder werden im Export als fehlend gekennzeichnet.</p>
 {fields}</section>
 <section><h2>Export</h2>
-<p>Erzeugt eine Markdown-Datei nach der Vorlage im konfigurierten Vault-Ordner.
-Danach den Skill <code>devops-topics</code> manuell mit dem Dateipfad starten.</p>
+<p>Speichert <code>{_text(target)}</code> im Vault (nur neu, nichts wird überschrieben).
+Danach <code>/devops-topics</code> starten und das Item aus der lokalen Liste wählen.</p>
 <button type="submit">Als Markdown exportieren</button></section></form>{evaluation}"""
 
 
@@ -247,6 +249,7 @@ def render_detail(
         if history is None
         else "\n".join(history) or "Keine Ereignisse vorhanden."
     )
+    url = client.web_url(work_item["id"])
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Work-Item-Details</title><style>
@@ -262,14 +265,15 @@ button {{ font: inherit; padding: .4rem .8rem; }}
 </style></head><body><p><a href="/">← Übersicht</a></p>
 <h1>{_text(summary["typ"])} {_text(summary["id"])}: {_text(summary["titel"])}</h1>
 <p>TFS-Status: {_text(summary["status"])} · Doku-Status: {_text(editorial_status(tags))}</p>
+<p>Azure-Item: <a href="{_text(url)}">{_text(url)}</a></p>
 <p>Zugewiesen: {_text(summary["zugewiesen"])} · Tags: {_text(tags or "Keine")}</p>
 <section><h2>Anforderungen</h2><h3>Akzeptanzkriterien</h3>
 <p>Quelle: Microsoft.VSTS.Common.AcceptanceCriteria</p>
 <pre>{_text(texts["Microsoft.VSTS.Common.AcceptanceCriteria"][1])}</pre></section>
 <section><h2>Betroffene Topics</h2>
 <p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.
-Erfasse Topics im Export unter „Fachliche Grundlagen“ und werte sie am Seitenende mit
-<code>devops-topics</code> gegen Fluid Topics aus.</p>
+Hinweise stehen in den Originalquellen unten und vorbefüllt im Export unter „Fachliche
+Grundlagen“; <code>devops-topics</code> wertet den Export gegen Fluid Topics aus.</p>
 </section>
 <section><h2>Kommunikation</h2><h3>Verlauf (letzte Ereignisse)</h3>
 <p>Quelle: Work-Item-Verlauf; enthält auch Status- und Zuweisungsänderungen.</p>
@@ -418,14 +422,20 @@ class Dashboard:
         additional, history = self._extras(client, item_id, work_item, recheck)
         with self.lock:
             files = self.attachment_results.get(item_id)
+        can_export = policy.allows("devops_export")
+        if form is None:
+            form = devops_export.prefill_sections(
+                work_item, client.web_url(item_id), additional, history
+            )
         actions = render_actions(
             item_id,
             self.csrf,
-            policy.allows("devops_export"),
+            can_export,
             files,
-            form or {},
+            form,
             notice,
             export_path,
+            devops_export.target_path(policy, work_item) if can_export else "",
         )
         page = render_detail(work_item, client, additional, history, actions)
         recheck()

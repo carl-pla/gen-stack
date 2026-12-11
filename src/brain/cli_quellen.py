@@ -75,6 +75,12 @@ def _devops_export(args: argparse.Namespace) -> int:
     return _out({"export": path, "anhaenge": report if files is not None else "nicht geladen"})
 
 
+def _devops_ablage(args: argparse.Namespace) -> int:
+    from brain import devops_export, vault
+
+    return _out(devops_export.list_exports(vault.vault_root(), pol.load()))
+
+
 def add_parsers(sub) -> None:
     # gitlab
     p = sub.add_parser("gitlab", help="GitLab lesen: Projekte, Issues, MRs, Dateien, Suche")
@@ -161,6 +167,9 @@ def add_parsers(sub) -> None:
     p.add_argument("--mit-anhaengen", action="store_true", help="Anhänge laden und ablegen")
     p.add_argument("--eingabe", action="append", metavar="KEY=TEXT", help="Abschnitt vorbelegen")
     p.set_defaults(func=_devops_export)
+    d.add_parser(
+        "ablage", help="lokal exportierte Work Items im Vault auflisten (nur lesen)"
+    ).set_defaults(func=_devops_ablage)
 
     # fluid topics
     p = sub.add_parser("ft", help="Fluid Topics lesen: Doku suchen und Topics lesen")

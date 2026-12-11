@@ -412,20 +412,27 @@ Anhänge abgerufen und nichts geschrieben.
   (`uv sync --extra pdf`; gescannte PDFs werden nicht per Texterkennung gelesen), Bilder bleiben Dateien.
   Nicht auslesbare Inhalte stehen mit Grund in der Ergebnisliste.
 - **Als Markdown exportieren** schreibt `Export <ID>.md` nach der Vorlage `template.md` (Verortung/ID,
-  Stand, Entscheidungen, To-dos, Terminologie, Fachliche Grundlagen, Offene Fragen) samt Item-Daten und
-  Verweisen auf die Anhänge. Nicht ausgefüllte Abschnitte stehen als fehlend darin; nichts wird erfunden.
-- Ablage: `<export_ordner>/<Typ>/<ID Titel>/` (Typ z. B. `Bug`, `Task`). Die Ordner entstehen erst bei
+  Stand, Entscheidungen, To-dos, Terminologie, Fachliche Grundlagen, Offene Fragen) und Verweisen auf die
+  Anhänge. Die Abschnitte sind im Dashboard **aus dem Azure-Item vorbefüllt** (Verortung mit Azure-URL,
+  Bereich, Iteration und Additional Info; Stand aus Status, Zuweisung, Doku-Status, Tags; Entscheidungen aus
+  dem Verlauf; Fachliche Grundlagen aus Beschreibung, Akzeptanzkriterien, Reproduktion) und vor dem Export
+  frei bearbeitbar. Terminologie und Offene Fragen sind nicht ableitbar und stehen als fehlend darin; nichts
+  wird erfunden. Die Azure-URL steht oben auf der Detailseite und im Export (`source_url`).
+- Ablage: `<export_ordner>/<Typ>/<ID Titel>/Export <ID>.md` (Typ z. B. `Bug`, `Task`); der Pfad steht
+  vor dem Klick im Dashboard. Die Ordner entstehen erst bei
   der ersten Aktion. Vorhandene Dateien werden nie überschrieben: Anhänge werden als „vorhanden“
   gemeldet, ein zweiter Export wird verweigert.
 - Schreibende Aktionen sind POST-Formulare mit Token und Herkunftsprüfung (nur `127.0.0.1`/`localhost`).
 - Auf der Kommandozeile und per MCP gibt es dieselbe Funktion: `brain devops attachments <id>`
   (nur Auflisten) und `brain devops export <id> [--mit-anhaengen] [--eingabe KEY=TEXT]` bzw. das
-  MCP-Tool `devops_export`; für Claude Code immer mit Rückfrage.
+  MCP-Tool `devops_export` (nicht übergebene Abschnitte werden aus Azure vorbefüllt); für Claude Code immer
+  mit Rückfrage. `brain devops ablage` bzw. `devops_ablage` listet die lokal exportierten Items (nur lesen).
 
 Nach dem Export zeigt die Seite unten „Auswertung starten“ mit Kopier-Knöpfen. Hauptweg ist Copilot in VS Code
-im Vault: `/devops-topics` eingeben und den kopierten Pfad einfügen, wenn danach gefragt wird (Prompt
-`devops-topics.prompt.md`, Rolle `devops-auswerter`, nutzt die MCP-Tools `read`, `ft_suche`, `inbox_add`).
-Zusätzlich gibt es im Claude-Plugin `/synapse:devops-topics "<Pfad>"`. Einen Aufruf aus dem Dashboard heraus gibt es nicht.
+im Vault: `/devops-topics` eingeben. Ohne Pfad zeigt der Skill die lokal exportierten Items (ID, Titel,
+Azure-URL) zur Auswahl; ein kopierter Pfad geht weiterhin (Prompt
+`devops-topics.prompt.md`, Rolle `devops-auswerter`, nutzt die MCP-Tools `devops_ablage`, `read`, `ft_suche`, `inbox_add`).
+Zusätzlich gibt es im Claude-Plugin `/synapse:devops-topics ["<Pfad>"]`. Einen Aufruf aus dem Dashboard heraus gibt es nicht.
 Den Prompt bekommt ein bestehender Vault mit `uv run brain setup vault <Vaultpfad>` (ergänzt nur Fehlendes).
 Der Skill läuft in der Rolle `devops-auswerter`: Er schlägt Suchbegriffe vor, lässt sie bearbeiten und
 bestätigen, sucht dann über die freigegebene Fluid-Topics-Quelle (nur Text, keine Bilder) und zeigt

@@ -381,6 +381,7 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
     )
     for sub in ("export",):  # schreibt außerhalb der Inbox: nie ohne Rückfrage
         (ask if policy.allows("devops_export") else deny).append(f"Bash(brain devops {sub}:*)")
+    (allow if policy.allows("devops_export") else deny).append("Bash(brain devops ablage:*)")
     allow.append("Bash(brain doctor:*)")
     allow.append("Bash(brain secret status:*)")
     deny.append("Bash(brain secret set:*)")  # Tokens tippt der User selbst
