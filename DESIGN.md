@@ -23,3 +23,10 @@ Alle Werte stehen als CSS-Variablen in `TOKENS` (`devops_dashboard.py`). Keine f
 - Text mindestens 4.5:1. Status nie nur über Farbe: immer Text im Badge.
 - Motion: keine, außer ein dezenter Hover (Rahmenfarbe, 120 ms); `prefers-reduced-motion` aus.
 - Detailseite folgt der Markdown-Vorlage des Exports (`devops_export.SECTIONS`), nicht einer eigenen Struktur.
+
+## React-Variante (Prototyp, `prototype/react-dashboard`)
+**Richtung D: enterprise-dicht.** Charakter: sachlich, dicht, schnell scanbar; Anti-Ziel: dekorativ.
+Astryx-Theme `neutral`, immer dunkel, Akzent Petrol `#4fd0d0` (Text `#0b1a1c` darauf, 9.6:1; Akzent
+auf Fläche `#182226` 8.7:1). Layout: Astryx-Vorlage Incident Console (Liste nach TFS-Status gruppiert,
+Details rechts, Breite ziehbar). Rechts stehen die sieben Abschnitte der Markdown-Vorlage. Animation: nur
+die von Astryx mitgebrachte (Pulsieren entfällt, kein Eigenbau).
