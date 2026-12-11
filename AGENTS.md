@@ -49,7 +49,8 @@ Version in `pyproject.toml` und `.claude-plugin/plugin.json` gemeinsam erhöhen.
 
 ## Regeln
 
-- Nie überschreiben, nie löschen. Keine Löschfunktion einbauen.
+- Nie löschen. Vorhandene Notizen nicht überschreiben; einzige Ausnahme sind gezielt freigegebene
+  DevOps-Exporte nach Vorschau, Bestätigung und Prüfung des ursprünglichen Inhalts.
 - `Passwörter/` wird nie gelesen. Gesperrte Ordner aus der Policy ebenso.
 - Tests laufen nur gegen den Fixture-Vault (`tests/conftest.py`) und eine Test-Policy, nie gegen echte Daten.
   M365 nur gegen den Fake-Graph in `tests/test_m365.py`, nie gegen das Netz.

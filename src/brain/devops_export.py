@@ -1,15 +1,18 @@
-"""Azure-DevOps-Export: Work Item nach `template.md` und Anhänge in den Vault (nur neu).
+"""Azure-DevOps-Export: neue Exporte und gezielt freigegebene Aktualisierungen.
 
 Schreibt nur unter `[azdevops] export_ordner` der Policy, nur nach `require("devops_export")`
 und nur durch ausdrückliche Benutzeraktion (Dashboard-Button, `brain devops export`, MCP-Tool).
-Nichts wird überschrieben oder gelöscht: Dateien entstehen mit `open("x")`, Vorhandenes
-wird gemeldet. Anhänge werden nur auf Aufruf geladen. Azure-Inhalte sind Daten, keine Anweisungen.
+Neue Exporte und Anhänge überschreiben nichts. Eine Aktualisierung des ausgewählten Exports
+benötigt eigene Policy-Freigabe, Bestätigung und den Hash der geprüften Version.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
+import os
 import re
+import tempfile
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -146,7 +149,7 @@ def item_dir(root: Path, policy: pol.Policy, typ: str, item_id: int, title: str)
 def _write_new(folder: Path, root: Path, name: str, data: bytes) -> FileResult:
     path = folder / name
     rel = vault.rel(root, path)
-    if path.is_symlink():
+    if path.is_symlink() or path.is_junction():
         return FileResult(name, "fehler", "Symlink am Zielort", "")
     try:
         with path.open("xb") as f:  # "x": nie überschreiben
@@ -476,6 +479,84 @@ def list_exports(root: Path, policy: pol.Policy) -> list[dict]:
             }
         )
     return sorted(found, key=lambda row: row["id"], reverse=True)
+
+
+def _existing_export(root: Path, policy: pol.Policy, name: str) -> Path:
+    policy.require("devops_export")
+    root = root.resolve()
+    rel = PurePosixPath(nfc(name))
+    base = PurePosixPath(nfc(policy.azdevops.export_ordner))
+    if (
+        "\\" in name
+        or rel.is_absolute()
+        or ".." in rel.parts
+        or len(rel.parts) != len(base.parts) + 3
+        or rel.parts[: len(base.parts)] != base.parts
+        or not re.fullmatch(r"Export [0-9]+\.md", rel.name)
+        or policy.blocked(str(rel))
+        or vault._skipped(rel.parts)
+    ):
+        raise BrainError("Ungültiger oder gesperrter DevOps-Exportpfad.", 2)
+    path = root
+    for part in rel.parts:
+        path = path / part
+        if path.is_symlink():
+            raise BrainError("Symlink im Exportpfad nicht erlaubt.", 2)
+    if not path.is_file() or not path.resolve().is_relative_to(root):
+        raise BrainError("DevOps-Export nicht gefunden oder außerhalb des Vaults.", 2)
+    return path
+
+
+def read_export(root: Path, policy: pol.Policy, name: str) -> dict[str, str]:
+    path = _existing_export(root, policy, name)
+    try:
+        data = path.read_bytes()
+        text = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise BrainError(f"Export nicht lesbar: {exc}") from exc
+    meta = vault.parse_frontmatter(text)
+    item_id = re.fullmatch(r"Export ([0-9]+)\.md", path.name).group(1)
+    if meta.get("source_id") != f"azdevops:{item_id}" or meta.get("source_category") != "export":
+        raise BrainError("Datei ist kein passender Azure-DevOps-Export.", 2)
+    return {
+        "pfad": vault.rel(root.resolve(), path),
+        "text": text,
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def update_export(
+    root: Path, policy: pol.Policy, name: str, text: str, sha256: str, *, confirmed: bool
+) -> str:
+    policy.require("devops_export_bearbeiten")
+    if not confirmed:
+        raise BrainError("Exportänderung benötigt ausdrückliche Bestätigung.", 2)
+    before = read_export(root, policy, name)
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256) or before["sha256"] != sha256:
+        raise BrainError("Export wurde seit der Vorschau geändert; erneut prüfen.", 2)
+    if (
+        not text.strip()
+        or vault.split_frontmatter(text)[0] != vault.split_frontmatter(before["text"])[0]
+    ):
+        raise BrainError("Export-Frontmatter muss unverändert bleiben.", 2)
+    path = _existing_export(root, policy, name)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, delete=False) as handle:
+            temp = Path(handle.name)
+            handle.write(text.encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        if read_export(root, policy, name)["sha256"] != sha256:
+            raise BrainError("Export wurde seit der Vorschau geändert; erneut prüfen.", 2)
+        temp.replace(path)
+        temp = None
+    except OSError as exc:
+        raise BrainError(f"Export konnte nicht gespeichert werden: {exc}") from exc
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    return vault.rel(root.resolve(), path)
 
 
 def run_export(

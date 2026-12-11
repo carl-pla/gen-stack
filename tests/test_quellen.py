@@ -105,6 +105,26 @@ def test_gitlab_denied_message_has_no_token():
     assert "supergeheim" not in str(e.value) and "brain secret set" in str(e.value)
 
 
+def test_gitlab_project_lookup_resolves_search_result_id():
+    fake = Fake(
+        {
+            ("GET", "/projects/42"): {
+                "id": 42,
+                "path_with_namespace": "team/docs",
+                "web_url": "https://git.example/team/docs",
+                "default_branch": "main",
+            }
+        }
+    )
+    project = GitLab(GL, token="t", transport=fake).projekt("42")
+    assert project == {
+        "id": 42,
+        "pfad": "team/docs",
+        "url": "https://git.example/team/docs",
+        "default_branch": "main",
+    }
+
+
 # --- Azure DevOps -------------------------------------------------------------------------
 def test_wiql_escaping():
     assert wiql_str("O'Brien") == "'O''Brien'"

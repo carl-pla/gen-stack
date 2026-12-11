@@ -55,6 +55,15 @@ class GitLab:
                  "beschreibung": p.get("description"), "url": p.get("web_url")}
                 for p in out[: _limit(limit)]]  # fmt: skip
 
+    def projekt(self, projekt: str) -> dict:
+        p = self.http.get(f"projects/{_pid(projekt)}")
+        return {
+            "id": p.get("id"),
+            "pfad": p.get("path_with_namespace"),
+            "url": p.get("web_url"),
+            "default_branch": p.get("default_branch"),
+        }
+
     def issues(self, projekt: str, status: str = "opened", suche: str = "",
                limit: int = 20) -> list[dict]:  # fmt: skip
         params = {"state": status, "search": suche, "per_page": _limit(limit)}

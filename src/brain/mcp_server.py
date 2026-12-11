@@ -141,6 +141,10 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
             """GitLab-Projekte finden (in den konfigurierten Gruppen bzw. eigene): Pfad, id, URL."""
             return _q("gitlab").projekte(suche, limit)
 
+        def gitlab_projekt(projekt: str):
+            """Projekt-ID oder -Pfad auflösen: Projektpfad, URL und Default-Branch."""
+            return _q("gitlab").projekt(projekt)
+
         def gitlab_issues(projekt: str, status: str = "opened", suche: str = "", limit: int = 20):
             """Issues eines Projekts (projekt = 'gruppe/name'), status: opened | closed | all."""
             return _q("gitlab").issues(projekt, status, suche, limit)
@@ -165,7 +169,8 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
             """Letzte Commits eines Projekts."""
             return _q("gitlab").commits(projekt, ref, limit)
 
-        out.update(gitlab_projekte=gitlab_projekte, gitlab_issues=gitlab_issues,
+        out.update(gitlab_projekte=gitlab_projekte, gitlab_projekt=gitlab_projekt,
+                   gitlab_issues=gitlab_issues,
                    gitlab_issue=gitlab_issue, gitlab_mrs=gitlab_mrs, gitlab_datei=gitlab_datei,
                    gitlab_suche=gitlab_suche, gitlab_commits=gitlab_commits)  # fmt: skip
 
@@ -252,6 +257,28 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
             return export.list_exports(vault.vault_root(), current)
 
         out["devops_ablage"] = devops_ablage
+
+        def devops_export_lesen(pfad: str):
+            """Vorhandenen Export mit Inhalt und SHA-256 für eine Änderungsvorschau lesen."""
+            from brain import devops_export as export
+
+            return export.read_export(vault.vault_root(), pol.load(), pfad)
+
+        out["devops_export_lesen"] = devops_export_lesen
+
+    if policy.allows("devops_export_bearbeiten"):
+
+        def devops_export_aktualisieren(pfad: str, text: str, sha256: str, bestaetigt: bool):
+            """Nur nach Vorschau und ausdrücklichem OK: ausgewählten Export aktualisieren.
+            SHA-256 aus devops_export_lesen verhindert veraltete Änderungen."""
+            from brain import devops_export as export
+
+            path = export.update_export(
+                vault.vault_root(), pol.load(), pfad, text, sha256, confirmed=bestaetigt
+            )
+            return {"pfad": path, "gespeichert": True}
+
+        out["devops_export_aktualisieren"] = devops_export_aktualisieren
 
     if policy.allows("quelle_fluidtopics"):
 

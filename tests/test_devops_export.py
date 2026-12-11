@@ -109,6 +109,97 @@ def test_claude_settings_ask_for_export_and_deny_when_blocked(vault):
     assert "Bash(brain devops export:*)" in blocked["deny"]
 
 
+def test_export_update_requires_scoped_permission_and_confirmation(vault):
+    policy = make_policy(vault)
+    path = export.export_item(vault, policy, FakeClient(), work_item(), {}, None, None, None)
+    original = export.read_export(vault, policy, path)
+    revised = original["text"] + "\n## Auswertung\nErgebnis\n"
+    with pytest.raises(BrainError, match="nicht freigegeben"):
+        export.update_export(vault, policy, path, revised, original["sha256"], confirmed=True)
+    allowed = replace(
+        policy, azdevops=replace(policy.azdevops, export_bearbeiten=True), modus="einsortieren"
+    )
+    assert not replace(allowed, modus="aus").allows("devops_export_bearbeiten")
+    with pytest.raises(BrainError, match="Bestätigung"):
+        export.update_export(vault, allowed, path, revised, original["sha256"], confirmed=False)
+    assert export.read_export(vault, allowed, path) == original
+    assert (
+        export.update_export(vault, allowed, path, revised, original["sha256"], confirmed=True)
+        == path
+    )
+    assert export.read_export(vault, allowed, path)["text"] == revised
+    with pytest.raises(BrainError, match="seit der Vorschau geändert"):
+        export.update_export(vault, allowed, path, revised, original["sha256"], confirmed=True)
+
+
+def test_export_update_rejects_modified_metadata_and_outside_paths(vault):
+    policy = replace(make_policy(vault, export_bearbeiten=True), modus="einsortieren")
+    path = export.export_item(vault, policy, FakeClient(), work_item(), {}, None, None, None)
+    original = export.read_export(vault, policy, path)
+    with pytest.raises(BrainError, match="Frontmatter"):
+        export.update_export(
+            vault,
+            policy,
+            path,
+            original["text"].replace("source_category: export", "source_category: other"),
+            original["sha256"],
+            confirmed=True,
+        )
+    for bad_path in (
+        "../Export 42.md",
+        "Passwörter/Export 42.md",
+        f"{EXPORT_DIR}/Bug/../Export 42.md",
+    ):
+        with pytest.raises(BrainError):
+            export.read_export(vault, policy, bad_path)
+    assert export.read_export(vault, policy, path) == original
+
+
+def test_export_update_policy_roundtrip_and_tool_gating(vault, monkeypatch):
+    from brain import mcp_server
+
+    policy = replace(make_policy(vault, export_bearbeiten=True), modus="einsortieren")
+    assert pol.from_dict(pol.to_dict(policy)).allows("devops_export_bearbeiten")
+    assert not make_policy(vault).allows("devops_export_bearbeiten")
+    assert "Bash(brain devops aktualisieren:*)" in pol.claude_settings(policy)["permissions"]["ask"]
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    tools = mcp_server.tools(policy)
+    path = export.export_item(vault, policy, FakeClient(), work_item(), {}, None, None, None)
+    original = tools["devops_export_lesen"](path)
+    with pytest.raises(BrainError, match="Bestätigung"):
+        tools["devops_export_aktualisieren"](path, original["text"], original["sha256"], False)
+    monkeypatch.setattr(pol, "load", lambda: make_policy(vault))
+    with pytest.raises(BrainError, match="nicht freigegeben"):
+        tools["devops_export_aktualisieren"](path, original["text"], original["sha256"], True)
+    assert "devops_export_aktualisieren" not in mcp_server.tools(make_policy(vault))
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    revised = original["text"] + "\nErgebnis\n"
+    assert tools["devops_export_aktualisieren"](path, revised, original["sha256"], True)[
+        "gespeichert"
+    ]
+    assert tools["devops_export_lesen"](path)["text"] == revised
+
+
+def test_existing_devops_prompt_requires_preview_and_matching_hash(vault):
+    from brain import setup
+
+    policy = replace(make_policy(vault), modus="einsortieren")
+    prompt = vault / ".github" / "prompts" / "devops-topics.prompt.md"
+    prompt.parent.mkdir(parents=True)
+    prompt.write_text("Alter Prompt\n", encoding="utf-8")
+    preview = setup.devops_prompt(vault, policy)
+    assert "Alter Prompt" in preview["diff"] and not preview["gespeichert"]
+    with pytest.raises(BrainError, match="seit der Vorschau geändert"):
+        setup.devops_prompt(vault, policy, apply=True)
+    prompt.write_text("Anderweitig geändert\n", encoding="utf-8")
+    with pytest.raises(BrainError, match="seit der Vorschau geändert"):
+        setup.devops_prompt(vault, policy, expected=preview["sha256"], apply=True)
+    current = setup.devops_prompt(vault, policy)
+    result = setup.devops_prompt(vault, policy, expected=current["sha256"], apply=True)
+    assert result["gespeichert"]
+    assert "devops_export_aktualisieren" in prompt.read_text(encoding="utf-8")
+
+
 # --- Anhang-Download ------------------------------------------------------------------
 @pytest.mark.parametrize(
     "url",

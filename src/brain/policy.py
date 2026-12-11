@@ -37,6 +37,7 @@ QUELLEN = {
         "personen",
         "abteilungen",
         "export_ordner",
+        "export_bearbeiten",
     ),
     "fluidtopics": ("sprache",),
 }
@@ -90,6 +91,7 @@ class Quelle:
     personen: tuple[str, ...] = ()  # azdevops: explizit erlaubte AssignedTo-Profile
     abteilungen: tuple[str, ...] = ()  # azdevops: exakte letzte Klammer im Anzeigenamen
     export_ordner: str = ""  # azdevops: Zielordner im Vault für Exporte (leer = gesperrt)
+    export_bearbeiten: bool = False  # gezielte Bearbeitung vorhandener Exporte
     sprache: str = ""  # fluidtopics, z. B. de-DE
 
 
@@ -116,6 +118,14 @@ class Policy:
             return self.allows("quelle_azdevops") and bool(self.azdevops.abteilungen)
         if action == "devops_export":
             return self.allows("quelle_azdevops_abteilungen") and bool(self.azdevops.export_ordner)
+        if action == "devops_prompt_setup":
+            return self.allows("devops_export") and self.allows("einsortieren")
+        if action == "devops_export_bearbeiten":
+            return (
+                self.allows("devops_export")
+                and self.allows("einsortieren")
+                and self.azdevops.export_bearbeiten
+            )
         if action in WRITE_ACTIONS:
             return self.level() >= MODES.index(WRITE_ACTIONS[action])
         if action in ("m365_mail", "m365_teams"):
@@ -162,6 +172,10 @@ def explain(policy: Policy, action: str) -> str:
         "([azdevops] abteilungen und aktive Quelle erforderlich)",
         "devops_export": "Export von Azure-DevOps-Items ist nicht freigegeben "
         "([azdevops] export_ordner, abteilungen und aktive Quelle erforderlich)",
+        "devops_export_bearbeiten": "Bearbeitung vorhandener Exporte ist nicht freigegeben "
+        "([azdevops] export_bearbeiten = true, Exportfreigabe und Modus einsortieren erforderlich)",
+        "devops_prompt_setup": "Aktualisierung des DevOps-Prompts benötigt Exportfreigabe "
+        "und mindestens Schreibmodus einsortieren",
         **{
             f"quelle_{k}": f"{v} ist nicht freigegeben ([{k}] aktiv = true und url)"
             for k, v in QUELLE_NAMEN.items()
@@ -263,6 +277,9 @@ def _quelle(raw: dict, name: str) -> Quelle:
         abteilungen=tuple(abteilungen),
         sprache=str(_expect(raw.get("sprache", ""), str, f"{name}.sprache")),
         export_ordner=export_ordner,
+        export_bearbeiten=bool(
+            _expect(raw.get("export_bearbeiten", False), bool, f"{name}.export_bearbeiten")
+        ),
     )
 
 
@@ -382,6 +399,13 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
     for sub in ("export",):  # schreibt außerhalb der Inbox: nie ohne Rückfrage
         (ask if policy.allows("devops_export") else deny).append(f"Bash(brain devops {sub}:*)")
     (allow if policy.allows("devops_export") else deny).append("Bash(brain devops ablage:*)")
+    (ask if policy.allows("devops_export_bearbeiten") else deny).append(
+        "Bash(brain devops aktualisieren:*)"
+    )
+    (allow if policy.allows("devops_export") else deny).append("Bash(brain devops export-lesen:*)")
+    (ask if policy.allows("devops_prompt_setup") else deny).append(
+        "Bash(brain setup devops-prompt:*)"
+    )
     allow.append("Bash(brain doctor:*)")
     allow.append("Bash(brain secret status:*)")
     deny.append("Bash(brain secret set:*)")  # Tokens tippt der User selbst
@@ -459,5 +483,7 @@ def rights_markdown(policy: Policy) -> str:
         "vollständige letzte Klammerwerte (keine Aliasse)",
         f"- {yes if policy.allows('devops_export') else no} Azure-DevOps-Export in den "
         "konfigurierten Vault-Ordner (`brain devops export`, nur nach Rückfrage)",
+        f"- {yes if policy.allows('devops_export_bearbeiten') else no} Vorhandene DevOps-Exporte "
+        "gezielt bearbeiten (`brain devops aktualisieren`, nur nach ausdrücklicher Bestätigung)",
     ]
     return "\n".join(lines)

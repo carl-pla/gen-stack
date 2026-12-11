@@ -430,15 +430,23 @@ Anhänge abgerufen und nichts geschrieben.
 
 Nach dem Export zeigt die Seite unten „Auswertung starten“ mit Kopier-Knöpfen. Hauptweg ist Copilot in VS Code
 im Vault: `/devops-topics` eingeben. Ohne Pfad zeigt der Skill die lokal exportierten Items (ID, Titel,
-Azure-URL) zur Auswahl; ein kopierter Pfad geht weiterhin (Prompt
-`devops-topics.prompt.md`, Rolle `devops-auswerter`, nutzt die MCP-Tools `devops_ablage`, `read`, `ft_suche`, `inbox_add`).
+Azure-URL) zur Auswahl; auch eine ID oder ein kopierter Pfad ist möglich. Der Prompt verwendet die
+MCP-Tools für die Ablage, Fluid Topics und GitLab und liest relevante Quellinhalte.
 Zusätzlich gibt es im Claude-Plugin `/synapse:devops-topics ["<Pfad>"]`. Einen Aufruf aus dem Dashboard heraus gibt es nicht.
-Den Prompt bekommt ein bestehender Vault mit `uv run brain setup vault <Vaultpfad>` (ergänzt nur Fehlendes).
-Der Skill läuft in der Rolle `devops-auswerter`: Er schlägt Suchbegriffe vor, lässt sie bearbeiten und
-bestätigen, sucht dann über die freigegebene Fluid-Topics-Quelle (nur Text, keine Bilder) und zeigt
-**mögliche Treffer** mit Quellen. Das Ergebnis wird nur auf Wunsch als **neue** Notiz in `00_Inbox/`
-abgelegt; Export und Anhänge bleiben unverändert. Ob Bilder ausgewertet werden können, hängt von der Umgebung
-ab; fehlende Unterstützung wird offen gesagt.
+`brain setup vault <Vaultpfad>` ergänzt den Prompt nur, wenn er noch fehlt. Zum Aktualisieren eines
+vorhandenen Prompts zuerst `brain setup devops-prompt` aufrufen und den ausgegebenen Diff prüfen,
+dann nach Bestätigung `brain setup devops-prompt --sha256 <Hash> --apply` ausführen.
+Der Skill belegt seine Einschätzung mit genauen Quellen und zeigt die
+vollständige überarbeitete Datei zur Freigabe. Erst nach ausdrücklichem OK aktualisiert er den
+ursprünglichen Export; bei Ablehnung oder nicht lesbarer erforderlicher Quelle bricht er ab.
+Anhänge und Azure-Items bleiben unverändert.
+
+Für diese gezielte Änderung muss zusätzlich in der lokalen Policy unter `[azdevops]` ausdrücklich
+`export_bearbeiten = true` gesetzt werden; mindestens Schreibmodus `einsortieren` und die
+DevOps-Exportfreigabe sind erforderlich. Danach `brain policy apply` ausführen und den MCP-Server
+neu starten. Standardmäßig ist diese Ausnahme ausgeschaltet. `devops_export_lesen` liefert den
+SHA-256 der angezeigten Fassung; `devops_export_aktualisieren` bzw. `brain devops aktualisieren`
+lehnt fehlende Bestätigung, geändertes Frontmatter und einen veralteten Hash ab.
 
 **Optionale Windows-Automatisierung – selbst registrieren, noch nicht installiert/verifiziert:**
 Zuerst den manuellen Start samt Schlüsselbundzugriff im eigenen Benutzerkonto testen und mit

@@ -107,6 +107,14 @@ def cmd_setup_vault(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_setup_devops_prompt(args: argparse.Namespace) -> int:
+    result = setup.devops_prompt(
+        vault.vault_root(), pol.load(), expected=args.sha256 or "", apply=args.apply
+    )
+    _print_json(result)
+    return 0
+
+
 def cmd_setup_slidev(args: argparse.Namespace) -> int:
     created, skipped = setup.setup_slidev(Path(args.ziel), args.titel or "Präsentation")
     target = Path(args.ziel).expanduser().resolve()
@@ -373,6 +381,10 @@ def add_parsers(sub, common: argparse.ArgumentParser) -> None:
     p.add_argument("--name", help="Vorname für Begrüßung und AGENTS.md")
     p.add_argument("--dry-run", action="store_true", help="nur geplante Dateien anzeigen")
     p.set_defaults(func=cmd_setup_vault)
+    p = ssub.add_parser("devops-prompt", help="vorhandenen DevOps-Prompt gezielt aktualisieren")
+    p.add_argument("--sha256", help="SHA-256 aus der Vorschau")
+    p.add_argument("--apply", action="store_true", help="nach Vorschau und Bestätigung anwenden")
+    p.set_defaults(func=cmd_setup_devops_prompt)
     p = ssub.add_parser(
         "slidev",
         parents=[common],

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 
 from brain import policy as pol
 from brain import quellen
@@ -81,6 +82,25 @@ def _devops_ablage(args: argparse.Namespace) -> int:
     return _out(devops_export.list_exports(vault.vault_root(), pol.load()))
 
 
+def _devops_export_lesen(args: argparse.Namespace) -> int:
+    from brain import devops_export, vault
+
+    return _out(devops_export.read_export(vault.vault_root(), pol.load(), args.pfad))
+
+
+def _devops_aktualisieren(args: argparse.Namespace) -> int:
+    from brain import devops_export, vault
+
+    if not args.apply:
+        raise BrainError("Keine Änderung ohne --apply und vorherige Bestätigung.", 2)
+    if sys.stdin.isatty():
+        raise BrainError("Vollständigen Markdown-Inhalt über stdin übergeben.", 2)
+    path = devops_export.update_export(
+        vault.vault_root(), pol.load(), args.pfad, sys.stdin.read(), args.sha256, confirmed=True
+    )
+    return _out({"pfad": path, "gespeichert": True})
+
+
 def add_parsers(sub) -> None:
     # gitlab
     p = sub.add_parser("gitlab", help="GitLab lesen: Projekte, Issues, MRs, Dateien, Suche")
@@ -91,6 +111,9 @@ def add_parsers(sub) -> None:
     p.add_argument("suche", nargs="?", default="")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(func=lambda a: _out(_c("gitlab").projekte(a.suche, a.limit)))
+    p = g.add_parser("projekt", help="Projekt-ID oder -Pfad auflösen")
+    p.add_argument("projekt")
+    p.set_defaults(func=lambda a: _out(_c("gitlab").projekt(a.projekt)))
     p = g.add_parser("issues")
     p.add_argument("projekt", help="gruppe/projekt oder ID")
     p.add_argument("--status", default="opened", choices=("opened", "closed", "all"))
@@ -170,6 +193,14 @@ def add_parsers(sub) -> None:
     d.add_parser(
         "ablage", help="lokal exportierte Work Items im Vault auflisten (nur lesen)"
     ).set_defaults(func=_devops_ablage)
+    p = d.add_parser("export-lesen", help="Export mit SHA-256 für Änderungsvorschau lesen")
+    p.add_argument("pfad", help="Vault-relativer Exportpfad")
+    p.set_defaults(func=_devops_export_lesen)
+    p = d.add_parser("aktualisieren", help="Freigegebenen Export nach Bestätigung aktualisieren")
+    p.add_argument("pfad", help="Vault-relativer Exportpfad")
+    p.add_argument("--sha256", required=True, help="SHA-256 aus export-lesen")
+    p.add_argument("--apply", action="store_true", help="nach ausdrücklicher Bestätigung speichern")
+    p.set_defaults(func=_devops_aktualisieren)
 
     # fluid topics
     p = sub.add_parser("ft", help="Fluid Topics lesen: Doku suchen und Topics lesen")

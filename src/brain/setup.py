@@ -11,6 +11,8 @@ Neben inbox.py und sort.py das einzige Modul, das schreibt. Regeln:
 from __future__ import annotations
 
 import datetime as dt
+import difflib
+import hashlib
 import json
 import shutil
 from importlib import resources
@@ -100,6 +102,45 @@ def setup_vault(
     return render_template("vault", target, values, apply=apply)
 
 
+def devops_prompt(
+    root: Path, policy: pol.Policy, *, expected: str = "", apply: bool = False
+) -> dict:
+    """Festes Prompt-Ziel als Vorschau oder nach Bestätigung aktualisieren."""
+    policy.require("devops_prompt_setup")
+    root = root.resolve()
+    path = root
+    for part in (".github", "prompts", "devops-topics.prompt.md"):
+        path = path / part
+        if path.is_symlink() or path.is_junction():
+            raise BrainError("Symlink im Promptpfad nicht erlaubt.", 2)
+    if not path.is_file() or not path.resolve().is_relative_to(root):
+        raise BrainError("Vorhandener DevOps-Prompt nicht gefunden.", 2)
+    source = _template_root("vault") / "dot_github" / "prompts" / "devops-topics.prompt.md"
+    try:
+        original = path.read_bytes()
+        old = original.decode("utf-8")
+        new = source.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise BrainError(f"DevOps-Prompt nicht lesbar: {exc}") from exc
+    digest = hashlib.sha256(original).hexdigest()
+    diff = "".join(
+        difflib.unified_diff(
+            old.splitlines(keepends=True),
+            new.splitlines(keepends=True),
+            fromfile="bisher",
+            tofile="neu",
+        )
+    )
+    if apply:
+        if expected != digest:
+            raise BrainError("Prompt wurde seit der Vorschau geändert; erneut prüfen.", 2)
+        try:
+            path.write_text(new, encoding="utf-8", newline="\n")
+        except OSError as exc:
+            raise BrainError(f"DevOps-Prompt konnte nicht gespeichert werden: {exc}") from exc
+    return {"pfad": str(path), "sha256": digest, "diff": diff, "gespeichert": apply}
+
+
 def setup_slidev(
     target: Path, titel: str = "Präsentation", today: dt.date | None = None
 ) -> tuple[list[str], list[str]]:
@@ -152,6 +193,7 @@ COMMENTS = {
     "personen": "explizit erlaubte AssignedTo-Profile (nur Azure DevOps Server/TFS)",
     "abteilungen": "explizit erlaubte vollständige letzte Klammerwerte der AssignedTo-Anzeigenamen",
     "export_ordner": "Vault-Ordner für Azure-DevOps-Exporte, relativ (leer = Export gesperrt)",
+    "export_bearbeiten": "bestehende DevOps-Exporte nach Vorschau und Bestätigung bearbeiten",
     "sprache": "Inhaltssprache, z. B. de-DE (leer = alle)",
     "gitlab.aktiv": "GitLab lesen (Token: brain secret set gitlab)",
     "azdevops.aktiv": "Azure DevOps lesen (Token: brain secret set azdevops)",
