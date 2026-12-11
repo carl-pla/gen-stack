@@ -603,7 +603,10 @@ def test_export_action_writes_once_and_names_next_step(monkeypatch, vault):
     state, _ = export_state(monkeypatch, vault)
     state.attachments_action(42, {})
     page = state.export_action(42, {"verortung": "SIPS-1", "unbekannt": "x"})
-    assert "Export gespeichert" in page and "devops-topics" in page and "Export 42.md" in page
+    assert "Export gespeichert" in page and "Auswertung starten" in page
+    assert "/devops-topics &quot;" in page and "Export 42.md" in page
+    assert "/synapse:devops-topics" in page and 'data-copy="cmd-repo"' in page
+    assert f"<script>{dashboard.COPY_SCRIPT}</script>" in page
     export_file = next((vault / EXPORT).rglob("Export 42.md"))
     text = export_file.read_text(encoding="utf-8")
     assert "SIPS-1" in text and "n.txt: gespeichert" in text and "unbekannt" not in text
@@ -707,3 +710,27 @@ def test_post_hides_failure_details():
 
     result, content = post(dashboard.make_handler(Failing(), 8765), "/item/42/export")
     assert result["code"] == 503 and "PRIVATER" not in content
+
+
+def test_copy_script_is_only_allowed_by_hash_and_hints_point_to_export(monkeypatch, vault):
+    import base64
+    import hashlib
+
+    assert dashboard.COPY_SCRIPT_HASH.startswith("sha256-")
+    assert f"script-src '{dashboard.COPY_SCRIPT_HASH}'" in dashboard.CSP
+    script_rule = next(r for r in dashboard.CSP.split("; ") if r.startswith("script-src"))
+    assert "unsafe" not in script_rule and "unsafe-eval" not in dashboard.CSP
+    digest = base64.b64encode(hashlib.sha256(dashboard.COPY_SCRIPT.encode()).digest()).decode()
+    assert f"sha256-{digest}" == dashboard.COPY_SCRIPT_HASH
+    state, _ = export_state(monkeypatch, vault)
+    page = state.current_detail(42)
+    assert "<script>" not in page  # vor dem Export kein Skript auf der Seite
+    topics = page.split("<h2>Betroffene Topics</h2>")[1].split("</section>")[0]
+    todos = page.split("<h2>To-dos</h2>")[1].split("</section>")[0]
+    assert "devops-topics" in topics and "To-dos und offene Fragen" in todos
+
+
+def test_copy_commands_quote_path_and_drop_quotes():
+    commands = dict((cid, cmd) for cid, _, cmd in dashboard.topics_commands('a b/"x".md'))
+    assert commands["cmd-repo"] == '/devops-topics "a b/x.md"'
+    assert commands["cmd-plugin"] == '/synapse:devops-topics "a b/x.md"'

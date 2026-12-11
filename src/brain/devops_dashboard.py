@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import html
 import re
@@ -115,6 +117,31 @@ a {{ color: #005eaa; }}
 <main>{body}</main></body></html>"""
 
 
+COPY_SCRIPT = (
+    "document.querySelectorAll('button[data-copy]').forEach(function(b){"
+    "b.addEventListener('click',function(){"
+    "var i=document.getElementById(b.dataset.copy);i.select();"
+    "var m=document.getElementById(b.dataset.copy+'-ok');"
+    "var done=function(){m.textContent=' Kopiert.'};"
+    "if(navigator.clipboard&&navigator.clipboard.writeText){"
+    "navigator.clipboard.writeText(i.value).then(done,function(){"
+    "document.execCommand('copy');done()})}"
+    "else{document.execCommand('copy');done()}})});"
+)
+COPY_SCRIPT_HASH = (
+    "sha256-" + base64.b64encode(hashlib.sha256(COPY_SCRIPT.encode()).digest()).decode()
+)
+
+
+def topics_commands(path: str) -> list[tuple[str, str, str]]:
+    """(id, Beschriftung, Befehl) zum manuellen Start des Skills; Pfad in Anführungszeichen."""
+    quoted = '"' + path.replace('"', "") + '"'
+    return [
+        ("cmd-plugin", "Claude-Code-Plugin", f"/synapse:devops-topics {quoted}"),
+        ("cmd-repo", "Im Repo / Copilot", f"/devops-topics {quoted}"),
+    ]
+
+
 def render_actions(
     item_id: int,
     csrf: str,
@@ -122,6 +149,7 @@ def render_actions(
     files: list[devops_export.FileResult] | None,
     form: dict[str, str],
     notice: str,
+    export_path: str = "",
 ) -> str:
     """Anhänge laden und Export: nur Formulare ohne Skript, jede Aktion ein Klick."""
     note = f'<p role="status"><strong>{_text(notice)}</strong></p>' if notice else ""
@@ -150,6 +178,21 @@ def render_actions(
         f"{_text(form.get(key, ''))}</textarea>"
         for key, title, hint in devops_export.SECTIONS
     )
+    evaluation = ""
+    if export_path:
+        rows = "".join(
+            f'<p><label for="{cid}">{_text(label)}</label><br>'
+            f'<input type="text" id="{cid}" readonly size="80" value="{_text(command)}"> '
+            f'<button type="button" data-copy="{cid}">Befehl kopieren</button>'
+            f'<span id="{cid}-ok" role="status"></span></p>'
+            for cid, label, command in topics_commands(export_path)
+        )
+        evaluation = (
+            "<section><h2>Auswertung starten</h2>"
+            "<p>Befehl kopieren und im Chat einfügen. Der Skill schlägt Suchbegriffe vor, "
+            "fragt vor der Fluid-Topics-Suche nach deiner Bestätigung, zeigt mögliche Treffer.</p>"
+            f"{rows}</section><script>{COPY_SCRIPT}</script>"
+        )
     return f"""<form method="post" action="/item/{item_id}/export">
 <input type="hidden" name="csrf" value="{_text(csrf)}">
 <section><h2>Angehängte Dateien</h2>{note}{listing}
@@ -162,7 +205,7 @@ def render_actions(
 <section><h2>Export</h2>
 <p>Erzeugt eine Markdown-Datei nach der Vorlage im konfigurierten Vault-Ordner.
 Danach den Skill <code>devops-topics</code> manuell mit dem Dateipfad starten.</p>
-<button type="submit">Als Markdown exportieren</button></section></form>"""
+<button type="submit">Als Markdown exportieren</button></section></form>{evaluation}"""
 
 
 def render_detail(
@@ -218,13 +261,16 @@ button {{ font: inherit; padding: .4rem .8rem; }}
 <p>Quelle: Microsoft.VSTS.Common.AcceptanceCriteria</p>
 <pre>{_text(texts["Microsoft.VSTS.Common.AcceptanceCriteria"][1])}</pre></section>
 <section><h2>Betroffene Topics</h2>
-<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.</p>
+<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.
+Erfasse Topics im Export unter „Fachliche Grundlagen“ und werte sie am Seitenende mit
+<code>devops-topics</code> gegen Fluid Topics aus.</p>
 </section>
 <section><h2>Kommunikation</h2><h3>Verlauf (letzte Ereignisse)</h3>
 <p>Quelle: Work-Item-Verlauf; enthält auch Status- und Zuweisungsänderungen.</p>
 <pre>{_text(events)}</pre></section>
 <section><h2>To-dos</h2>
-<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.</p>
+<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.
+Aufgaben erfasst du im Export unter „To-dos und offene Fragen“ (Seitenende).</p>
 </section>
 <section><h2>Weitere Originalquellen (nicht automatisch zugeordnet)</h2>
 <h3>{_text(texts["System.Description"][0])}</h3>
@@ -356,14 +402,24 @@ class Dashboard:
         return additional, history
 
     def current_detail(
-        self, item_id: int, notice: str = "", form: dict[str, str] | None = None
+        self,
+        item_id: int,
+        notice: str = "",
+        form: dict[str, str] | None = None,
+        export_path: str = "",
     ) -> str:
         policy, client, work_item, recheck = self._load_item(item_id)
         additional, history = self._extras(client, item_id, work_item, recheck)
         with self.lock:
             files = self.attachment_results.get(item_id)
         actions = render_actions(
-            item_id, self.csrf, policy.allows("devops_export"), files, form or {}, notice
+            item_id,
+            self.csrf,
+            policy.allows("devops_export"),
+            files,
+            form or {},
+            notice,
+            export_path,
         )
         page = render_detail(work_item, client, additional, history, actions)
         recheck()
@@ -404,11 +460,8 @@ class Dashboard:
             )
         except (BrainError, OSError) as exc:
             return self.current_detail(item_id, f"Export nicht möglich: {exc}", form)
-        notice = (
-            f"Export gespeichert: {path}. Nächster Schritt: Skill devops-topics "
-            "manuell mit diesem Pfad starten."
-        )
-        return self.current_detail(item_id, notice, inputs)
+        notice = f"Export gespeichert: {path}. Nächster Schritt: Auswertung unten starten."
+        return self.current_detail(item_id, notice, inputs, path)
 
     def refresh_loop(
         self, stop: threading.Event, clock: Callable[[], datetime] = datetime.now
@@ -434,8 +487,8 @@ class Dashboard:
 
 MAX_FORM_BYTES = 200_000
 CSP = (
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
-    "frame-ancestors 'none'; base-uri 'none'"
+    f"default-src 'none'; style-src 'unsafe-inline'; script-src '{COPY_SCRIPT_HASH}'; "
+    "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 )
 
 
