@@ -531,6 +531,31 @@ CI: `.gitlab-ci.yml` (Pakete über den internen Artifactory-Spiegel).
 Fertig heißt: Tests und ruff grün, neuer Befehl ⇒ neuer Test. Version in `pyproject.toml` und
 `.claude-plugin/plugin.json` gemeinsam erhöhen.
 
+### Experiment: React-Prototyp des Dashboards
+
+`prototype/react-dashboard/` ist ein eigenständiger Prototyp der Work-Item-Übersicht (Vite, React 19,
+[Astryx](https://www.npmjs.com/package/@astryxdesign/core)). Er läuft **nur mit Beispieldaten**
+(`src/data.ts`), ist nicht an die `brain`-CLI angebunden und gehört nicht zum Plugin. Er ersetzt das
+Python-Dashboard (`brain devops dashboard`) nicht, sondern zeigt eine mögliche Richtung.
+
+- Layout: Top-Bar mit Breadcrumbs und Status-Chips, links die Liste (nach Status gruppiert), rechts die
+  Details; grauer Grund mit weißen Panels (Meta-Business-Look), Hell und Dunkel umschaltbar.
+- Kleine Interaktionen: Chips filtern, Pfeiltasten wechseln das Item, ID kopieren, Speichern mit
+  „Ungespeichert“-Markierung (nur im Prototyp, es wird nichts geschrieben).
+- Theme: `src/metaTheme.ts` erweitert das neutrale Astryx-Theme. Nach jeder Änderung neu bauen; die
+  erzeugten Dateien `src/meta-business.*` gehören ins Repo, nicht von Hand bearbeiten.
+- Screenshots (hell/dunkel, breit): `prototype/react-dashboard/screenshots/`.
+
+```bash
+cd prototype/react-dashboard
+npm install
+npm run dev                                # http://localhost:5173
+npx astryx theme build src/metaTheme.ts    # Theme neu bauen
+npm run build && node tools/shot.mjs screenshots   # Screenshots hell/dunkel × breit/schmal (Playwright-Firefox)
+```
+
+Der Zweig ist `experiment/react-dashboard`. Die Python-Tests und ruff prüfen den Prototyp nicht.
+
 ## Datenschutz
 
 Der Vault enthält persönliche Notizen und ggf. Daten über andere Menschen und bleibt lokal bzw. in einem privaten,
