@@ -134,11 +134,16 @@ COPY_SCRIPT_HASH = (
 
 
 def topics_commands(path: str) -> list[tuple[str, str, str]]:
-    """(id, Beschriftung, Befehl) zum manuellen Start des Skills; Pfad in Anführungszeichen."""
-    quoted = '"' + path.replace('"', "") + '"'
+    """(id, Beschriftung, Text) zum manuellen Start der Auswertung (nie automatisch)."""
+    clean = path.replace('"', "")
     return [
-        ("cmd-plugin", "Claude-Code-Plugin", f"/synapse:devops-topics {quoted}"),
-        ("cmd-repo", "Im Repo / Copilot", f"/devops-topics {quoted}"),
+        ("cmd-copilot", "Copilot in VS Code: Befehl", "/devops-topics"),
+        ("cmd-path", "Pfad (Copilot fragt danach, dort einfügen)", clean),
+        (
+            "cmd-plugin",
+            "Nur Claude-Code-Plugin: ganzer Befehl",
+            f'/synapse:devops-topics "{clean}"',
+        ),
     ]
 
 
@@ -183,14 +188,15 @@ def render_actions(
         rows = "".join(
             f'<p><label for="{cid}">{_text(label)}</label><br>'
             f'<input type="text" id="{cid}" readonly size="80" value="{_text(command)}"> '
-            f'<button type="button" data-copy="{cid}">Befehl kopieren</button>'
+            f'<button type="button" data-copy="{cid}">Kopieren</button>'
             f'<span id="{cid}-ok" role="status"></span></p>'
             for cid, label, command in topics_commands(export_path)
         )
         evaluation = (
             "<section><h2>Auswertung starten</h2>"
-            "<p>Befehl kopieren und im Chat einfügen. Der Skill schlägt Suchbegriffe vor, "
-            "fragt vor der Fluid-Topics-Suche nach deiner Bestätigung, zeigt mögliche Treffer.</p>"
+            "<p>In Copilot den Befehl in den Chat einfügen und den Pfad, wenn danach "
+            "gefragt wird. Die Auswertung schlägt Suchbegriffe vor, fragt vor der "
+            "Fluid-Topics-Suche nach deiner Bestätigung und zeigt mögliche Treffer.</p>"
             f"{rows}</section><script>{COPY_SCRIPT}</script>"
         )
     return f"""<form method="post" action="/item/{item_id}/export">

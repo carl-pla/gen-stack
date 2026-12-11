@@ -604,8 +604,9 @@ def test_export_action_writes_once_and_names_next_step(monkeypatch, vault):
     state.attachments_action(42, {})
     page = state.export_action(42, {"verortung": "SIPS-1", "unbekannt": "x"})
     assert "Export gespeichert" in page and "Auswertung starten" in page
-    assert "/devops-topics &quot;" in page and "Export 42.md" in page
-    assert "/synapse:devops-topics" in page and 'data-copy="cmd-repo"' in page
+    assert 'value="/devops-topics"' in page and "Export 42.md" in page
+    assert "/synapse:devops-topics" in page and 'data-copy="cmd-copilot"' in page
+    assert 'data-copy="cmd-path"' in page
     assert f"<script>{dashboard.COPY_SCRIPT}</script>" in page
     export_file = next((vault / EXPORT).rglob("Export 42.md"))
     text = export_file.read_text(encoding="utf-8")
@@ -730,7 +731,8 @@ def test_copy_script_is_only_allowed_by_hash_and_hints_point_to_export(monkeypat
     assert "devops-topics" in topics and "To-dos und offene Fragen" in todos
 
 
-def test_copy_commands_quote_path_and_drop_quotes():
-    commands = dict((cid, cmd) for cid, _, cmd in dashboard.topics_commands('a b/"x".md'))
-    assert commands["cmd-repo"] == '/devops-topics "a b/x.md"'
-    assert commands["cmd-plugin"] == '/synapse:devops-topics "a b/x.md"'
+def test_copy_texts_for_copilot_path_and_plugin_drop_quotes():
+    texts = {cid: value for cid, _, value in dashboard.topics_commands('a b/"x".md')}
+    assert texts["cmd-copilot"] == "/devops-topics"
+    assert texts["cmd-path"] == "a b/x.md"
+    assert texts["cmd-plugin"] == '/synapse:devops-topics "a b/x.md"'

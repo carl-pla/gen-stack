@@ -422,8 +422,11 @@ Anhänge abgerufen und nichts geschrieben.
   (nur Auflisten) und `brain devops export <id> [--mit-anhaengen] [--eingabe KEY=TEXT]` bzw. das
   MCP-Tool `devops_export`; für Claude Code immer mit Rückfrage.
 
-Nach dem Export zeigt die Seite unten „Auswertung starten“ mit Kopier-Knöpfen für `/synapse:devops-topics "<Pfad>"` (Plugin)
-und `/devops-topics "<Pfad>"` (Repo/Copilot). Den Befehl im Chat einfügen; ein Aufruf aus dem Dashboard heraus ist nicht vorgesehen.
+Nach dem Export zeigt die Seite unten „Auswertung starten“ mit Kopier-Knöpfen. Hauptweg ist Copilot in VS Code
+im Vault: `/devops-topics` eingeben und den kopierten Pfad einfügen, wenn danach gefragt wird (Prompt
+`devops-topics.prompt.md`, Rolle `devops-auswerter`, nutzt die MCP-Tools `read`, `ft_suche`, `inbox_add`).
+Zusätzlich gibt es im Claude-Plugin `/synapse:devops-topics "<Pfad>"`. Einen Aufruf aus dem Dashboard heraus gibt es nicht.
+Den Prompt bekommt ein bestehender Vault mit `uv run brain setup vault <Vaultpfad>` (ergänzt nur Fehlendes).
 Der Skill läuft in der Rolle `devops-auswerter`: Er schlägt Suchbegriffe vor, lässt sie bearbeiten und
 bestätigen, sucht dann über die freigegebene Fluid-Topics-Quelle (nur Text, keine Bilder) und zeigt
 **mögliche Treffer** mit Quellen. Das Ergebnis wird nur auf Wunsch als **neue** Notiz in `00_Inbox/`

@@ -135,6 +135,7 @@ def test_copilot_prompts_bind_existing_roles():
         "inbox-einsortieren.prompt.md": "inbox-kurator",
         "m365-abholen.prompt.md": "m365-assistent",
         "quellen-import.prompt.md": "quellen-importeur",
+        "devops-topics.prompt.md": "devops-auswerter",
     }
     for filename, role_name in expected.items():
         text = (prompts / filename).read_text(encoding="utf-8")
