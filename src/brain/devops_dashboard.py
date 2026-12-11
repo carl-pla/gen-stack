@@ -84,7 +84,18 @@ ul { padding: 0; list-style: none; margin: .5rem 0; }
 li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
   gap: .5rem 1rem; padding: .7rem 0; border-top: 1px solid var(--border);
   overflow-wrap: anywhere; }
-li .state { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+table { border-collapse: collapse; width: -webkit-fill-available; width: stretch;
+  margin-top: .6rem; }
+th { text-align: left; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); font-weight: 600; padding: .4rem .6rem;
+  border-bottom: 1px solid var(--border); }
+td { padding: .6rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; } tbody tr:hover { background: var(--bg); }
+td.id { width: 5.5rem; white-space: nowrap; color: var(--muted); }
+td.t { overflow-wrap: anywhere; } td.r { text-align: right; white-space: nowrap; width: 6rem; }
+.badge, .chip { min-width: 7rem; text-align: center; white-space: nowrap; }
+.sr { position: absolute; left: -999rem; }
+.state { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
 dt { font-weight: 650; } dd { margin: .2rem 0 1rem; }
 textarea { display: block; width: -webkit-fill-available; width: -moz-available;
@@ -146,19 +157,25 @@ def render(groups: list[tuple[str, list[dict]]], updated: datetime) -> str:
             parts = urlsplit(url)
             source = ""
             if parts.scheme == "https" and parts.hostname and not parts.username:
-                source = f'<a href="{_text(url)}" rel="noopener noreferrer">Azure öffnen</a>'
+                source = f'<a href="{_text(url)}" rel="noopener noreferrer">Azure ↗</a>'
+            id_cell = f"{item_id}" if type(item_id) is int and item_id > 0 else ""
             rows.append(
-                f"<li><span>{title}</span>"
-                f'<span class="state">TFS <span class="badge {status_class(status)}">'
-                f"{_text(status)}</span> "
-                f'Doku <span class="chip">{doku_status}'
-                f"</span> {source}</span></li>"
+                f'<tr><td class="id">{id_cell}</td><td class="t">{title}</td>'
+                f'<td><span class="badge {status_class(status)}">{_text(status)}</span></td>'
+                f'<td><span class="chip">{doku_status}</span></td>'
+                f'<td class="r">{source}</td></tr>'
             )
-        content = "".join(rows) or "<li>Keine Work Items gefunden.</li>"
+        table = (
+            '<table><thead><tr><th scope="col">ID</th><th scope="col">Titel</th>'
+            '<th scope="col">TFS-Status</th><th scope="col">Doku-Status</th>'
+            '<th scope="col"><span class="sr">Azure</span></th></tr></thead>'
+            f"<tbody>{''.join(rows)}</tbody></table>"
+            if rows
+            else '<p class="hint">Keine Work Items gefunden.</p>'
+        )
         sections.append(
-            f"<details><summary>{_text(name)} <span>({len(items)} Work Items)</span></summary>"
-            f'<div class="counts" aria-label="Statusanzahlen">{badges}</div>'
-            f"<ul>{content}</ul></details>"
+            f"<details open><summary>{_text(name)} <span>({len(items)} Work Items)</span></summary>"
+            f'<div class="counts" aria-label="Statusanzahlen">{badges}</div>{table}</details>'
         )
     body = "".join(sections)
     stamp = updated.strftime("%d.%m.%Y %H:%M")

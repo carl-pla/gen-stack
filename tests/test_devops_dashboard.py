@@ -31,7 +31,7 @@ def test_render_groups_escapes_values_and_preserves_status():
         ],
         datetime(2026, 1, 1, 8),
     )
-    assert page.count("<details>") == 2
+    assert page.count("<details open>") == 2
     assert "&lt;Profil&gt;" in page and "&lt;script&gt;" in page
     assert "<script>" not in page and 'href="javascript:' not in page
     assert "id=1&amp;x=2" in page
