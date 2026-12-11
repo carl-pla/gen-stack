@@ -163,12 +163,11 @@ def test_detail_scoped_and_escapes_all_source_data(monkeypatch):
     assert "&lt;script&gt;" in page and "&lt;unsafe&gt;" in page
     assert "<script>" not in page
     assert "Additional Info" in page and "Custom.Test" in page
-    assert all(
-        name in page for name in ("Anforderungen", "Betroffene Topics", "Kommunikation", "To-dos")
-    )
+    assert all(name in page for name in ("Verortung", "Aktueller Stand", "To-dos", "Terminologie"))
+    assert "Betroffene Topics" not in page and "Anforderungen" not in page
 
 
-def test_detail_places_only_identified_sources_in_four_categories(monkeypatch):
+def test_detail_follows_markdown_template_and_keeps_sources_collapsed(monkeypatch):
     state, _, _ = detail_state(
         monkeypatch,
         {
@@ -177,17 +176,13 @@ def test_detail_places_only_identified_sources_in_four_categories(monkeypatch):
         },
     )
     page = state.current_detail(42)
-    requirements = page.split("<h2>Anforderungen</h2>")[1].split("</section>")[0]
-    topics = page.split("<h2>Betroffene Topics</h2>")[1].split("</section>")[0]
-    communication = page.split("<h2>Kommunikation</h2>")[1].split("</section>")[0]
-    todos = page.split("<h2>To-dos</h2>")[1].split("</section>")[0]
-    other = page.split("<h2>Weitere Originalquellen")[1].split("</section>")[0]
-    assert "Kriterium" in requirements and "AcceptanceCriteria" in requirements
-    assert "Kein eindeutig zugeordnetes Azure-Feld" in topics
-    assert "&lt;script&gt;event&lt;/script&gt;" in communication and "Status-" in communication
-    assert "Kein eindeutig zugeordnetes Azure-Feld" in todos
-    assert "Ein Text" in other and "Reproduktionstext" in other and "Custom.Test" in other
-    assert "Ein Text" not in requirements and "Reproduktionstext" not in todos
+    heads = [t for _, t, _ in dashboard.devops_export.SECTIONS]
+    positions = [page.index(f"<h2>{t}</h2>") for t in heads]
+    assert positions == sorted(positions)
+    sources = page.split('<details class="srcs">')[1]
+    assert "Kriterium" in sources and "Reproduktionstext" in sources
+    assert "&lt;script&gt;event&lt;/script&gt;" in sources and "Custom.Test" in sources
+    assert "Kriterium" in page.split('<details class="srcs">')[0]  # vorbefüllt unter Grundlagen
 
 
 @pytest.mark.parametrize("status", ["Done", "Closed", "Completed", None])
@@ -726,9 +721,7 @@ def test_copy_script_is_only_allowed_by_hash_and_hints_point_to_export(monkeypat
     state, _ = export_state(monkeypatch, vault)
     page = state.current_detail(42)
     assert "<script>" not in page  # vor dem Export kein Skript auf der Seite
-    topics = page.split("<h2>Betroffene Topics</h2>")[1].split("</section>")[0]
-    todos = page.split("<h2>To-dos</h2>")[1].split("</section>")[0]
-    assert "devops-topics" in topics and "To-dos und offene Fragen" in todos
+    assert "devops-topics" in page and "To-dos und offene Fragen" in page
 
 
 def test_copy_texts_for_copilot_path_and_plugin_drop_quotes():

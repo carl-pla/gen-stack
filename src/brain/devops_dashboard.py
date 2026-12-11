@@ -32,6 +32,80 @@ from brain.vault import BrainError
 DASHBOARD_DEPARTMENT = "DI AUT SP SYS IM 4"
 
 
+TOKENS = """
+:root { color-scheme: light dark;
+  --bg: #f4f6f6; --surface: #ffffff; --text: #17262b; --muted: #4a5f66; --border: #d3dcdc;
+  --link: #00598f; --accent: #006262; --on-accent: #ffffff; --focus: #00598f;
+  --done-fg: #145a32; --done-bg: #e6f5eb; --active-fg: #004b83; --active-bg: #e2f1fc;
+  --blocked-fg: #8a1c17; --blocked-bg: #ffebe8; --other-fg: #50400b; --other-bg: #fbf3d9;
+  --radius: .6rem; --shadow: 0 1px 2px rgb(0 0 0 / .06); }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #11191c; --surface: #182226; --text: #e6eef0; --muted: #a3b5ba; --border: #2b3a3f;
+  --link: #7cc4f2; --accent: #4fd0d0; --on-accent: #0b1a1c; --focus: #7cc4f2;
+  --done-fg: #8fe0b0; --done-bg: #12301f; --active-fg: #9ad2f7; --active-bg: #11293d;
+  --blocked-fg: #ffb4ae; --blocked-bg: #3a1816; --other-fg: #f0d98a; --other-bg: #34290b;
+  --shadow: none; } }
+"""
+STYLE = (
+    TOKENS
+    + """
+* { box-sizing: border-box; }
+body { margin: 0; font: 1rem/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text); background: var(--bg); }
+.wrap { max-width: 72rem; margin: auto; padding: 0 1.25rem 3rem; }
+.top { background: var(--surface); border-bottom: 1px solid var(--border);
+  border-top: .25rem solid var(--accent); margin-bottom: 1.5rem; }
+.top .wrap { padding-top: 1.25rem; padding-bottom: 1.1rem; }
+h1 { margin: 0 0 .35rem; font-size: 1.6rem; line-height: 1.25; letter-spacing: -.01em; }
+h2 { font-size: 1.1rem; margin: 0 0 .6rem; } h3 { font-size: .95rem; margin: 1rem 0 .3rem; }
+.meta { color: var(--muted); margin: .2rem 0; font-size: .92rem; }
+.mono, code, .id { font-size: .92em;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.id { color: var(--muted); }
+a { color: var(--link); text-underline-offset: .15em; }
+a:focus-visible, summary:focus-visible, button:focus-visible, textarea:focus-visible,
+input:focus-visible { outline: .18rem solid var(--focus); outline-offset: .15rem; }
+.card, details, section { background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); margin: .9rem 0; padding: 1rem 1.15rem;
+  transition: border-color .12s; }
+details:hover, section:hover { border-color: var(--muted); }
+summary { cursor: pointer; font-weight: 650; display: flex; flex-wrap: wrap; gap: .5rem;
+  align-items: baseline; }
+summary span { color: var(--muted); font-weight: 400; font-size: .9rem; }
+.counts { display: flex; flex-wrap: wrap; gap: .4rem; margin: .9rem 0 .4rem; }
+.badge, .chip { display: inline-block; border-radius: 999px; padding: .1rem .65rem;
+  font-size: .82rem; font-weight: 600; border: 1px solid currentColor; }
+.chip { color: var(--muted); font-weight: 500; border-color: var(--border); }
+.done { color: var(--done-fg); background: var(--done-bg); }
+.active { color: var(--active-fg); background: var(--active-bg); }
+.blocked { color: var(--blocked-fg); background: var(--blocked-bg); }
+.other { color: var(--other-fg); background: var(--other-bg); }
+ul { padding: 0; list-style: none; margin: .5rem 0; }
+li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: .5rem 1rem; padding: .7rem 0; border-top: 1px solid var(--border);
+  overflow-wrap: anywhere; }
+li .state { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
+dt { font-weight: 650; } dd { margin: .2rem 0 1rem; }
+textarea { display: block; width: -webkit-fill-available; width: -moz-available;
+  width: stretch; font: .92rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: .4rem; padding: .6rem; }
+input[type=text] { font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: .4rem; padding: .35rem .5rem; }
+button { font: inherit; font-weight: 600; cursor: pointer; color: var(--on-accent);
+  background: var(--accent); border: 0; border-radius: .4rem; padding: .45rem 1rem; }
+button:hover { filter: brightness(1.1); }
+small, .hint { color: var(--muted); }
+.back { display: inline-block; margin: 1rem 0 .2rem; }
+.srcs summary { font-weight: 600; }
+.srcs { padding: .75rem 1.15rem; }
+.todo { display: block; padding: .15rem 0; border: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+"""
+)
+
+
 def next_refresh(now: datetime) -> datetime:
     target = datetime.combine(now.date(), time(8), tzinfo=now.tzinfo)
     return target if target > now else target + timedelta(days=1)
@@ -75,8 +149,9 @@ def render(groups: list[tuple[str, list[dict]]], updated: datetime) -> str:
                 source = f'<a href="{_text(url)}" rel="noopener noreferrer">Azure öffnen</a>'
             rows.append(
                 f"<li><span>{title}</span>"
-                f'<span>TFS: <span class="badge {status_class(status)}">{_text(status)}</span> '
-                f'Doku: <span class="badge other">{doku_status}'
+                f'<span class="state">TFS <span class="badge {status_class(status)}">'
+                f"{_text(status)}</span> "
+                f'Doku <span class="chip">{doku_status}'
                 f"</span> {source}</span></li>"
             )
         content = "".join(rows) or "<li>Keine Work Items gefunden.</li>"
@@ -91,30 +166,12 @@ def render(groups: list[tuple[str, list[dict]]], updated: datetime) -> str:
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="refresh" content="300"><title>Work-Item-Übersicht</title>
-<style>
-:root {{ color-scheme: light; font-family: system-ui, sans-serif; color: #142b32;
-  background: #eef4f3; }}
-body {{ max-width: 70rem; margin: auto; padding: 1.5rem; }}
-header {{ border-bottom: .3rem solid #007c7c; margin-bottom: 1.5rem; }}
-details {{ background: white; border: 1px solid #aebfbe; border-radius: .5rem;
-  margin: .75rem 0; padding: 1rem; }}
-summary {{ cursor: pointer; font-weight: 700; }}
-summary:focus-visible, a:focus-visible {{ outline: .2rem solid #005eaa; outline-offset: .2rem; }}
-.counts {{ display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }}
-.badge {{ border: 1px solid currentColor; border-radius: .3rem; padding: .2rem .5rem;
-  font-size: .9rem; font-weight: 600; white-space: normal; }}
-.done {{ color: #145a32; background: #e6f5eb; }}
-.active {{ color: #004b83; background: #e2f1fc; }}
-.blocked {{ color: #8a1c17; background: #ffebe8; }}
-.other {{ color: #50400b; background: #fbf3d9; }}
-ul {{ padding: 0; list-style: none; }}
-li {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
-  padding: .75rem 0; border-top: 1px solid #d6e0df; overflow-wrap: anywhere; }}
-a {{ color: #005eaa; }}
-</style></head><body><header><h1>Work-Item-Übersicht</h1>
-<p>{scope} · Stand: {stamp} · Status im Original</p>
-<p>Ausgeblendet: Done, Closed und Completed. Resolved bleibt sichtbar.</p></header>
-<main>{body}</main></body></html>"""
+<style>{STYLE}</style></head><body><header class="top"><div class="wrap">
+<h1>Work-Item-Übersicht</h1>
+<p class="meta">{scope} · Stand: {stamp} · Status im Original</p>
+<p class="meta">Ausgeblendet: Done, Closed und Completed. Resolved bleibt sichtbar.</p>
+</div></header>
+<main class="wrap">{body}</main></body></html>"""
 
 
 COPY_SCRIPT = (
@@ -145,6 +202,24 @@ def topics_commands(path: str) -> list[tuple[str, str, str]]:
             f'/synapse:devops-topics "{clean}"',
         ),
     ]
+
+
+def _standard_todos() -> str:
+    items = "".join(f'<li class="todo">☐ {_text(t)}</li>' for t in devops_export.STANDARD_TODOS)
+    return f'<ul class="hint" aria-label="Standard-To-dos">{items}</ul>'
+
+
+def _section_cards(sections: dict[str, str]) -> str:
+    """Nur lesende Ansicht der Export-Abschnitte (wenn kein Export freigegeben ist)."""
+    cards = []
+    for key, title, hint in devops_export.SECTIONS:
+        text = _text(sections.get(key, "").strip() or devops_export.MISSING.strip("_"))
+        std = _standard_todos() if key == "todos" else ""
+        cards.append(
+            f'<section><h2>{_text(title)}</h2><p class="hint">{_text(hint)}</p>{std}'
+            f"<pre>{text}</pre></section>"
+        )
+    return "".join(cards)
 
 
 def render_actions(
@@ -178,10 +253,11 @@ def render_actions(
         )
         listing = f"<ul>{rows}</ul>"
     fields = "".join(
-        f'<h3><label for="f-{key}">{_text(title)}</label></h3>'
-        f"<p><small>{_text(hint)}</small></p>"
-        f'<textarea id="f-{key}" name="{key}" rows="8" cols="80" maxlength="20000">'
-        f"{_text(form.get(key, ''))}</textarea>"
+        f'<section><h2><label for="f-{key}">{_text(title)}</label></h2>'
+        f'<p class="hint">{_text(hint)}</p>'
+        f"{_standard_todos() if key == 'todos' else ''}"
+        f'<textarea id="f-{key}" name="{key}" rows="8" maxlength="20000">'
+        f"{_text(form.get(key, ''))}</textarea></section>"
         for key, title, hint in devops_export.SECTIONS
     )
     evaluation = ""
@@ -202,14 +278,13 @@ def render_actions(
         )
     return f"""<form method="post" action="/item/{item_id}/export">
 <input type="hidden" name="csrf" value="{_text(csrf)}">
-<section><h2>Angehängte Dateien</h2>{note}{listing}
-<p>Anhänge werden erst nach Klick abgerufen und neben dem Export gespeichert
+<p class="hint">Aus dem Azure-Item vorbefüllt (nur vorhandene Felder, nichts erfunden). Alles ist
+bearbeitbar; leere Felder werden im Export als fehlend gekennzeichnet.</p>
+{fields}
+<section><h2>📎 Anhänge</h2>{note}{listing}
+<p class="hint">Anhänge werden erst nach Klick abgerufen und neben dem Export gespeichert
 (nur neue Dateien, nichts wird überschrieben).</p>
 <button type="submit" formaction="/item/{item_id}/attachments">Anhänge laden</button></section>
-<section><h2>Export-Abschnitte</h2>
-<p>Aus dem Azure-Item vorbefüllt (nur vorhandene Felder, nichts erfunden). Du kannst alles
-bearbeiten; leere Felder werden im Export als fehlend gekennzeichnet.</p>
-{fields}</section>
 <section><h2>Export</h2>
 <p>Speichert <code>{_text(target)}</code> im Vault (nur neu, nichts wird überschrieben).
 Danach <code>/devops-topics</code> starten und das Item aus der lokalen Liste wählen.</p>
@@ -222,6 +297,7 @@ def render_detail(
     additional: list[dict] | None,
     history: list[str] | None,
     actions: str = "",
+    sections: dict[str, str] | None = None,
 ) -> str:
     fields = work_item["fields"]
     summary = client._summary(work_item)
@@ -250,48 +326,38 @@ def render_detail(
         else "\n".join(history) or "Keine Ereignisse vorhanden."
     )
     url = client.web_url(work_item["id"])
+    state = str(summary["status"] or "Unbekannt")
+    body_sections = _section_cards(sections) if sections is not None else ""
+    originals = "".join(
+        f'<h3>{_text(texts[key][0])}</h3><p class="hint">Quelle: {key}</p>'
+        f"<pre>{_text(texts[key][1])}</pre>"
+        for key in (
+            "Microsoft.VSTS.Common.AcceptanceCriteria",
+            "System.Description",
+            "Microsoft.VSTS.TCM.ReproSteps",
+        )
+    )
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Work-Item-Details</title><style>
-body {{ font-family: system-ui, sans-serif; max-width: 70rem; margin: auto;
-  padding: 1.5rem; color: #142b32; background: #eef4f3; }}
-section {{ background: white; border: 1px solid #aebfbe; border-radius: .5rem;
-  margin: 1rem 0; padding: 1rem; }}
-pre {{ font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }}
-dt {{ font-weight: bold; }} dd {{ margin: .25rem 0 1rem; }}
-a {{ color: #005eaa; }}
-textarea {{ width: 100%; box-sizing: border-box; font: inherit; }}
-button {{ font: inherit; padding: .4rem .8rem; }}
-</style></head><body><p><a href="/">← Übersicht</a></p>
-<h1>{_text(summary["typ"])} {_text(summary["id"])}: {_text(summary["titel"])}</h1>
-<p>TFS-Status: {_text(summary["status"])} · Doku-Status: {_text(editorial_status(tags))}</p>
-<p>Azure-Item: <a href="{_text(url)}">{_text(url)}</a></p>
-<p>Zugewiesen: {_text(summary["zugewiesen"])} · Tags: {_text(tags or "Keine")}</p>
-<section><h2>Anforderungen</h2><h3>Akzeptanzkriterien</h3>
-<p>Quelle: Microsoft.VSTS.Common.AcceptanceCriteria</p>
-<pre>{_text(texts["Microsoft.VSTS.Common.AcceptanceCriteria"][1])}</pre></section>
-<section><h2>Betroffene Topics</h2>
-<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.
-Hinweise stehen in den Originalquellen unten und vorbefüllt im Export unter „Fachliche
-Grundlagen“; <code>devops-topics</code> wertet den Export gegen Fluid Topics aus.</p>
-</section>
-<section><h2>Kommunikation</h2><h3>Verlauf (letzte Ereignisse)</h3>
-<p>Quelle: Work-Item-Verlauf; enthält auch Status- und Zuweisungsänderungen.</p>
-<pre>{_text(events)}</pre></section>
-<section><h2>To-dos</h2>
-<p>Kein eindeutig zugeordnetes Azure-Feld. Hinweise können in den Originalquellen stehen.
-Aufgaben erfasst du im Export unter „To-dos und offene Fragen“ (Seitenende).</p>
-</section>
-<section><h2>Weitere Originalquellen (nicht automatisch zugeordnet)</h2>
-<h3>{_text(texts["System.Description"][0])}</h3>
-<p>Quelle: System.Description</p><pre>{_text(texts["System.Description"][1])}</pre>
-<h3>{_text(texts["Microsoft.VSTS.TCM.ReproSteps"][0])}</h3>
-<p>Quelle: Microsoft.VSTS.TCM.ReproSteps</p>
-<pre>{_text(texts["Microsoft.VSTS.TCM.ReproSteps"][1])}</pre>
-<h3>Additional Info</h3>{extra}</section>
-{actions}
-<p>Für eine semantische Einordnung dieses ausgewählten Items den Agenten gezielt fragen;
-Quellen und Unsicherheiten sind anzugeben.</p></body></html>"""
+<title>Work-Item-Details</title><style>{STYLE}</style></head><body>
+<header class="top"><div class="wrap"><a class="back" href="/">← Übersicht</a>
+<h1><span class="id">{_text(summary["typ"])} {_text(summary["id"])}</span>
+{_text(summary["titel"])}</h1>
+<p class="state"><span class="badge {status_class(state)}">TFS: {_text(state)}</span>
+<span class="chip">Doku: {_text(editorial_status(tags))}</span>
+<span class="chip">Zugewiesen: {_text(summary["zugewiesen"])}</span>
+<span class="chip">Tags: {_text(tags or "Keine")}</span></p>
+<p class="meta">Azure-Item: <a href="{_text(url)}">{_text(url)}</a></p></div></header>
+<main class="wrap">
+{body_sections}{actions}
+<details class="srcs"><summary>Originalquellen aus Azure
+<span>(Details zum Nachlesen)</span></summary>
+{originals}
+<h3>Verlauf (letzte Ereignisse)</h3><p class="hint">Quelle: Work-Item-Verlauf</p>
+<pre>{_text(events)}</pre>
+<h3>Additional Info</h3>{extra}</details>
+<p class="hint">Für eine semantische Einordnung dieses Items den Agenten gezielt fragen;
+Quellen und Unsicherheiten sind anzugeben.</p></main></body></html>"""
 
 
 def load_groups() -> tuple[pol.Quelle, list[tuple[str, list[dict]]]]:
@@ -437,7 +503,9 @@ class Dashboard:
             export_path,
             devops_export.target_path(policy, work_item) if can_export else "",
         )
-        page = render_detail(work_item, client, additional, history, actions)
+        page = render_detail(
+            work_item, client, additional, history, actions, None if can_export else form
+        )
         recheck()
         return page
 

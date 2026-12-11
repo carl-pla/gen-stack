@@ -1016,7 +1016,7 @@ wheels = [
 
 [[package]]
 name = "synapse"
-version = "0.9.19"
+version = "0.9.20"
 source = { editable = "." }
 
 [package.optional-dependencies]
