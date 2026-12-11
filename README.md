@@ -353,7 +353,8 @@ Policy-Freigaben werden vor dem Abruf und bei jeder Anzeige geprüft.
 
 Im Chat führt `/synapse:devops-dashboard` (Claude-Plugin) beziehungsweise
 `/devops-dashboard` (Copilot im synapse-Klon) durch den Start. Alternativ mit
-`uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` öffnen. Optional:
+`uv run brain devops dashboard` starten, dann `http://127.0.0.1:8765/` (bewährte Ansicht) oder
+`http://127.0.0.1:8765/neu/` (neue Oberfläche, siehe unten) öffnen. Optional:
 `--port 8766`. Der Scope ist für alle Nutzer auf `DI AUT SP SYS IM 4` beschränkt; ohne
 entsprechende lokale Freigabe startet das Dashboard nicht. Andere Policy-Freigaben bleiben unverändert.
 Pro tatsächlichem zugewiesenen Anzeigenamen erscheinen aufklappbare Gruppen mit Titel,
@@ -531,30 +532,36 @@ CI: `.gitlab-ci.yml` (Pakete über den internen Artifactory-Spiegel).
 Fertig heißt: Tests und ruff grün, neuer Befehl ⇒ neuer Test. Version in `pyproject.toml` und
 `.claude-plugin/plugin.json` gemeinsam erhöhen.
 
-### Experiment: React-Prototyp des Dashboards
+### Neue Dashboard-Oberfläche (`/neu/`)
 
-`prototype/react-dashboard/` ist ein eigenständiger Prototyp der Work-Item-Übersicht (Vite, React 19,
-[Astryx](https://www.npmjs.com/package/@astryxdesign/core)). Er läuft **nur mit Beispieldaten**
-(`src/data.ts`), ist nicht an die `brain`-CLI angebunden und gehört nicht zum Plugin. Er ersetzt das
-Python-Dashboard (`brain devops dashboard`) nicht, sondern zeigt eine mögliche Richtung.
+`brain devops dashboard` liefert zwei Oberflächen aus demselben Server, mit denselben Prüfungen
+(Policy, Abteilungs-Scope, CSRF, Host/Origin):
 
-- Layout: Top-Bar mit Breadcrumbs und Status-Chips, links die Liste (nach Status gruppiert), rechts die
-  Details; grauer Grund mit weißen Panels (Meta-Business-Look), Hell und Dunkel umschaltbar.
-- Kleine Interaktionen: Chips filtern, Pfeiltasten wechseln das Item, ID kopieren, Speichern mit
-  „Ungespeichert“-Markierung (nur im Prototyp, es wird nichts geschrieben).
-- Theme: `src/metaTheme.ts` erweitert das neutrale Astryx-Theme. Nach jeder Änderung neu bauen; die
-  erzeugten Dateien `src/meta-business.*` gehören ins Repo, nicht von Hand bearbeiten.
-- Screenshots (hell/dunkel, breit): `prototype/react-dashboard/screenshots/`.
+- `http://127.0.0.1:8765/` ist das **bewährte HTML-Dashboard** (unverändert).
+- `http://127.0.0.1:8765/neu/` ist die **neue Oberfläche** (React, [Astryx](https://www.npmjs.com/package/@astryxdesign/core)):
+  grauer Grund mit weißen Panels, Hell/Dunkel, Liste **nach Status gruppiert** mit Status-Chips,
+  Details rechts, Anhänge laden, Export und Befehle zur Auswertung. Daten und Aktionen sind dieselben
+  wie im alten Dashboard (`/api/items`, `/api/item/<id>`, `POST …/attachments|export` mit
+  CSRF-Header).
+
+Auf dem Arbeitsrechner braucht die neue Oberfläche **weder Node noch npm**: Das fertige Bundle liegt im
+Paket unter `src/brain/dashboard_ui/` (generiert, nicht von Hand ändern). Sie läuft mit eigener
+Content-Security-Policy (`script-src 'self'`, Inline-Styles für Astryx, Verbindung nur zum lokalen Server).
+
+Weiterentwickeln (nur dafür braucht es Node):
 
 ```bash
 cd prototype/react-dashboard
 npm install
-npm run dev                                # http://localhost:5173
-npx astryx theme build src/metaTheme.ts    # Theme neu bauen
-npm run build && node tools/shot.mjs screenshots   # Screenshots hell/dunkel × breit/schmal (Playwright-Firefox)
+npm run dev                                # http://localhost:5173, mit Beispieldaten (src/mock.ts)
+npx astryx theme build src/metaTheme.ts    # nur nach Änderungen am Theme
+npm run build                              # schreibt nach src/brain/dashboard_ui/ – danach mit committen
+node tools/shot.mjs screenshots            # Screenshots hell/dunkel × breit/schmal (Playwright-Firefox)
 ```
 
-Der Zweig ist `experiment/react-dashboard`. Die Python-Tests und ruff prüfen den Prototyp nicht.
+`src/metaTheme.ts` erweitert das neutrale Astryx-Theme (Meta-Business-Look); die erzeugten Dateien
+`src/meta-business.*` gehören ins Repo. Screenshots: `prototype/react-dashboard/screenshots/`.
+Die Python-Tests prüfen API, Auslieferung und CSP, aber nicht die React-Quellen.
 
 ## Datenschutz
 

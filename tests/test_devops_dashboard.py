@@ -729,3 +729,255 @@ def test_copy_texts_for_copilot_path_and_plugin_drop_quotes():
     assert texts["cmd-copilot"] == "/devops-topics"
     assert texts["cmd-path"] == "a b/x.md"
     assert texts["cmd-plugin"] == '/synapse:devops-topics "a b/x.md"'
+
+
+# --- neue Oberfläche (/neu/, JSON unter /api/) -------------------------------------------
+
+
+def test_api_overview_lists_items_with_original_status_and_safe_links():
+    state = dashboard.Dashboard()
+    state.config, state.page, state.updated = None, "page", datetime(2026, 1, 1, 8)
+    state.groups = [
+        (
+            "A (Team)",
+            [
+                {
+                    "id": 1,
+                    "titel": "<b>Eins</b>",
+                    "status": "Active",
+                    "url": "https://x.test/1",
+                    "doku_status": "Im Review",
+                },
+                {"id": 2, "titel": "Zwei", "status": "Wartet", "url": "javascript:alert(1)"},
+                {"id": 0, "titel": "ungültig", "status": "Active", "url": ""},
+            ],
+        )
+    ]
+    state.current_page = lambda: "page"
+    data = state.api_overview()
+    assert data["csrf"] == state.csrf and data["updated"] == "01.01.2026 08:00"
+    assert [i["id"] for i in data["items"]] == [1, 2]
+    first, second = data["items"]
+    assert first["title"] == "<b>Eins</b>" and first["statusClass"] == "active"
+    assert first["doku"] == "Im Review" and first["assignee"] == "A (Team)"
+    assert second["status"] == "Wartet" and second["statusClass"] == "other"
+    assert second["url"] == "" and second["doku"] == "Nicht gesetzt"
+
+
+def test_api_overview_needs_current_policy_and_page(monkeypatch):
+    state, _, _ = detail_state(monkeypatch)
+    state.page = None
+    with pytest.raises(BrainError):
+        state.api_overview()
+
+
+def test_api_detail_is_scoped_and_returns_plain_data(monkeypatch):
+    state, _, calls = detail_state(monkeypatch)
+    with pytest.raises(BrainError):
+        state.api_detail(43)
+    assert calls == []
+    data = state.api_detail(42)
+    assert data["title"] == "<script>unsafe</script>"  # Daten, kein HTML
+    assert data["status"] == "Resolved" and data["statusClass"] == "done"
+    assert data["doku"] == "Im Review" and data["canExport"] is False and data["files"] is None
+    assert [s["key"] for s in data["sections"]] == [
+        k for k, _, _ in dashboard.devops_export.SECTIONS
+    ]
+    assert data["additional"] == [{"label": "<label>", "field": "Custom.Test", "value": "<unsafe>"}]
+    assert data["history"] == "<script>event</script>" and data["commands"] == []
+    assert any(o["text"] == "Ein Text" for o in data["originals"])
+
+
+def test_api_actions_write_once_and_echo_sections(monkeypatch, vault):
+    state, client = export_state(monkeypatch, vault)
+    before = state.api_detail(42)
+    assert before["canExport"] is True and client.attachment_calls == []
+    assert before["target"].endswith("Export 42.md")
+    data = state.api_attachments(42, {"stand": "Zwischenstand"})
+    assert client.attachment_calls == [42] and data["files"][0]["name"] == "n.txt"
+    assert next(s for s in data["sections"] if s["key"] == "stand")["value"] == "Zwischenstand"
+    done = state.api_export(42, {"verortung": "SIPS-1"})
+    assert "Export gespeichert" in done["notice"] and done["exportPath"].endswith("Export 42.md")
+    assert [c["id"] for c in done["commands"]] == ["cmd-copilot", "cmd-path", "cmd-plugin"]
+    again = state.api_export(42, {"verortung": "neu"})
+    assert "Export nicht möglich" in again["notice"] and again["exportPath"] == ""
+    assert "SIPS-1" in next((vault / EXPORT).rglob("Export 42.md")).read_text(encoding="utf-8")
+
+
+def test_api_actions_refused_without_export_policy(monkeypatch, vault):
+    state, client = export_state(monkeypatch, vault, with_export=False)
+    assert state.api_detail(42)["canExport"] is False
+    with pytest.raises(BrainError, match="export_ordner"):
+        state.api_attachments(42, {})
+    with pytest.raises(BrainError, match="export_ordner"):
+        state.api_export(42, {})
+    assert client.attachment_calls == [] and not (vault / "02_Bereiche/Business").exists()
+
+
+class ApiState(PostState):
+    def api_overview(self):
+        return {"csrf": self.csrf, "items": []}
+
+    def api_detail(self, item_id):
+        if item_id == 13:
+            raise BrainError("PRIVATER PFAD")
+        return {"id": item_id}
+
+    def api_attachments(self, item_id, sections):
+        self.calls.append(("attachments", item_id, sections))
+        return {"ok": "attachments"}
+
+    def api_export(self, item_id, sections):
+        self.calls.append(("export", item_id, sections))
+        return {"ok": "export"}
+
+
+def get(handler_type, path, host="127.0.0.1:8765"):
+    handler = handler_type.__new__(handler_type)
+    handler.path = path
+    handler.headers = {"Host": host}
+    handler.wfile = BytesIO()
+    result = {}
+    handler.send_error = lambda status: result.update(code=status)
+    handler.send_response = lambda status: result.update(code=status)
+    handler.send_header = lambda key, value: result.update({key: value})
+    handler.end_headers = lambda: None
+    handler.do_GET()
+    return result, handler.wfile.getvalue()
+
+
+def test_get_api_returns_json_and_hides_failure_details():
+    handler = dashboard.make_handler(ApiState(), 8765)
+    result, body = get(handler, "/api/items")
+    assert result["code"] == 200 and result["Content-Type"].startswith("application/json")
+    assert result["Cache-Control"] == "no-store" and b'"csrf": "tok"' in body
+    assert get(handler, "/api/item/42")[1] == b'{"id": 42}'
+    result, body = get(handler, "/api/item/13")
+    assert result["code"] == 503 and b"PRIVATER" not in body
+    for path in ("/api/item/0", "/api/other", "/api/items?x=1"):
+        assert get(handler, path)[0]["code"] == 404
+    assert get(handler, "/api/items", host="evil.example")[0]["code"] == 400
+
+
+def test_neu_serves_bundle_with_strict_csp_and_nothing_else():
+    handler = dashboard.make_handler(ApiState(), 8765)
+    result, body = get(handler, "/neu/")
+    assert result["code"] == 200 and b'<div id="root">' in body
+    csp = result["Content-Security-Policy"]
+    assert "default-src 'none'" in csp and "script-src 'self'" in csp
+    assert "unsafe-eval" not in csp and "script-src 'self' 'unsafe" not in csp
+    assert "connect-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    for path in ("/neu/assets/../index.html", "/neu/assets/", "/neu/x.js", "/neu/assets/%2e%2e"):
+        assert get(handler, path)[0]["code"] == 404
+    assert get(handler, "/neu/", host="evil.example")[0]["code"] == 400
+
+
+def test_bundle_references_only_existing_files():
+    import re
+
+    from brain import devops_ui
+
+    index, _ = devops_ui.asset("/neu/")
+    refs = re.findall(rb'(?:src|href)="(/neu/assets/[^"]+)"', index)
+    assert refs, "Bundle fehlt: im Ordner prototype/react-dashboard `npm run build` ausführen"
+    assert all(devops_ui.asset(ref.decode()) is not None for ref in refs)
+
+
+def test_asset_rejects_symlinks_unknown_types_and_other_roots(tmp_path):
+    from brain import devops_ui
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>")
+    (tmp_path / "assets" / "a.js").write_text("1")
+    (tmp_path / "assets" / "a.exe").write_text("1")
+    (tmp_path / "outside.js").write_text("secret")
+    (tmp_path / "assets" / "link.js").symlink_to(tmp_path / "outside.js")
+    assert devops_ui.asset("/neu/", tmp_path) == (b"<html>", "text/html; charset=utf-8")
+    assert devops_ui.asset("/neu/assets/a.js", tmp_path)[1].startswith("text/javascript")
+    assert devops_ui.asset("/neu/assets/a.exe", tmp_path) is None
+    assert devops_ui.asset("/neu/assets/link.js", tmp_path) is None
+    assert devops_ui.asset("/neu/assets/fehlt.js", tmp_path) is None
+    assert devops_ui.asset("/neu/../x", tmp_path) is None
+
+
+def api_post(handler_type, path, body, **kwargs):
+    import json
+
+    headers = {"ctype": "application/json", "body": json.dumps(body).encode()}
+    return post_json(handler_type, path, **{**headers, **kwargs})
+
+
+def post_json(handler_type, path, *, ctype, body, token="tok", origin="http://127.0.0.1:8765",
+              host="127.0.0.1:8765", length=None):  # fmt: skip
+    handler = handler_type.__new__(handler_type)
+    handler.path = path
+    headers = {
+        "Host": host, "Origin": origin, "Content-Type": ctype, "X-CSRF-Token": token,
+        "Content-Length": str(len(body) if length is None else length),
+    }  # fmt: skip
+    handler.headers = {k: v for k, v in headers.items() if v is not None}
+    handler.rfile = BytesIO(body)
+    handler.wfile = BytesIO()
+    result = {}
+    handler.send_error = lambda status: result.update(code=status)
+    handler.send_response = lambda status: result.update(code=status)
+    handler.send_header = lambda key, value: result.update({key: value})
+    handler.end_headers = lambda: None
+    handler.do_POST()
+    return result, handler.wfile.getvalue().decode()
+
+
+def test_post_api_runs_actions_with_filtered_sections():
+    state = ApiState()
+    handler = dashboard.make_handler(state, 8765)
+    body = {"sections": {"stand": "x", "verortung": 5, "fremd": "y", "todos": "t" * 30000}}
+    result, content = api_post(handler, "/api/item/42/export", body)
+    assert result["code"] == 200 and content == '{"ok": "export"}'
+    action, item_id, sections = state.calls[-1]
+    assert (action, item_id) == ("export", 42)
+    keys = {key for key, _, _ in dashboard.devops_export.SECTIONS}
+    assert set(sections) == keys - {"verortung"} and sections["stand"] == "x"
+    assert "verortung" not in sections and len(sections["todos"]) == 20000
+    result, _ = api_post(handler, "/api/item/42/attachments", {"sections": {}})
+    assert result["code"] == 200 and state.calls[-1][0] == "attachments"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "code"),
+    [
+        ({"token": "falsch"}, 403),
+        ({"token": ""}, 403),
+        ({"origin": "https://evil.example"}, 403),
+        ({"origin": None}, 403),
+        ({"host": "evil.example"}, 400),
+        ({"ctype": "application/x-www-form-urlencoded"}, 415),
+        ({"ctype": "text/plain"}, 415),
+        ({"length": 10**7}, 413),
+        ({"body": b"kein json"}, 400),
+        ({"body": b'{"sections": 5}'}, 400),
+        ({"body": b'{"anders": {}}'}, 400),
+    ],
+)
+def test_post_api_rejects_foreign_or_malformed_requests_without_acting(kwargs, code):
+    state = ApiState()
+    handler = dashboard.make_handler(state, 8765)
+    args = {"ctype": "application/json", "body": b'{"sections": {}}', **kwargs}
+    result, _ = post_json(handler, "/api/item/42/export", **args)
+    assert result["code"] == code and state.calls == []
+
+
+def test_post_api_rejects_bad_paths_and_hides_failures():
+    state = ApiState()
+    handler = dashboard.make_handler(state, 8765)
+    for path in ("/api/item/0/export", "/api/item/42/anderes", "/api/items"):
+        result, _ = api_post(handler, path, {"sections": {}})
+        assert result["code"] == 404 and state.calls == []
+
+    class Failing(ApiState):
+        def api_export(self, item_id, sections):
+            raise BrainError("PRIVATER PFAD")
+
+    result, content = api_post(
+        dashboard.make_handler(Failing(), 8765), "/api/item/42/export", {"sections": {}}
+    )
+    assert result["code"] == 503 and "PRIVATER" not in content

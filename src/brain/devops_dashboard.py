@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import html
+import json
 import re
 import secrets as pysecrets
 import sys
@@ -16,7 +17,7 @@ from datetime import datetime, time, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from brain import devops_export, quellen, vault
+from brain import devops_export, devops_ui, quellen, vault
 from brain import policy as pol
 from brain.m365.render import html_to_text
 from brain.quellen.azdevops import (
@@ -427,6 +428,8 @@ class Dashboard:
         self.refresh_lock = threading.Lock()
         self.config: pol.Quelle | None = None
         self.page: str | None = None
+        self.groups: list[tuple[str, list[dict]]] = []
+        self.updated: datetime | None = None
         self.item_ids: frozenset[int] = frozenset()
         self.generation = 0
         self.csrf = pysecrets.token_urlsafe(32)
@@ -440,12 +443,14 @@ class Dashboard:
             except Exception:
                 with self.lock:
                     self.config, self.page = None, None
+                    self.groups, self.updated = [], None
                     self.item_ids = frozenset()
                     self.attachment_results = {}
                     self.generation += 1
                 raise
             with self.lock:
                 self.config, self.page = config, page
+                self.groups, self.updated = groups, datetime.now()
                 self.item_ids = frozenset(item["id"] for _, items in groups for item in items)
                 self.generation += 1
 
@@ -526,29 +531,28 @@ class Dashboard:
         recheck()
         return page
 
-    def attachments_action(self, item_id: int, form: dict[str, str]) -> str:
-        """Lädt die Anhänge des gewählten Items (nur auf Klick) und legt sie neu im Vault ab."""
+    def _attachments_core(self, item_id: int) -> str:
+        """Lädt die Anhänge (nur auf Klick), legt sie neu im Vault ab; liefert den Hinweistext."""
         policy, client, work_item, recheck = self._load_item(item_id)
         policy.require("devops_export")
         try:
             attachments = client.attachments(item_id)
         except BrainError:
-            return self.current_detail(item_id, "Anhänge konnten nicht abgerufen werden.", form)
+            return "Anhänge konnten nicht abgerufen werden."
         recheck()
         try:
             files = devops_export.save_attachments(
                 vault.vault_root(), policy, client, work_item, attachments
             )
         except (BrainError, OSError) as exc:
-            return self.current_detail(item_id, f"Anhänge nicht gespeichert: {exc}", form)
+            return f"Anhänge nicht gespeichert: {exc}"
         with self.lock:
             self.attachment_results[item_id] = files
         failed = sum(r.status in {"fehler", "übersprungen"} for r in files)
-        notice = f"{len(files)} Anhangsdatei(en) verarbeitet, {failed} mit Hinweis oder Fehler."
-        return self.current_detail(item_id, notice, form)
+        return f"{len(files)} Anhangsdatei(en) verarbeitet, {failed} mit Hinweis oder Fehler."
 
-    def export_action(self, item_id: int, form: dict[str, str]) -> str:
-        """Schreibt den Markdown-Export; verweigert bei vorhandener Datei."""
+    def _export_core(self, item_id: int, form: dict[str, str]) -> tuple[str, dict[str, str], str]:
+        """Schreibt den Export, verweigert bei vorhandener Datei: (Hinweis, Felder, Pfad)."""
         policy, client, work_item, recheck = self._load_item(item_id)
         policy.require("devops_export")
         additional, history = self._extras(client, item_id, work_item, recheck)
@@ -560,9 +564,138 @@ class Dashboard:
                 vault.vault_root(), policy, client, work_item, inputs, additional, history, files
             )
         except (BrainError, OSError) as exc:
-            return self.current_detail(item_id, f"Export nicht möglich: {exc}", form)
+            return f"Export nicht möglich: {exc}", form, ""
         notice = f"Export gespeichert: {path}. Nächster Schritt: Auswertung unten starten."
-        return self.current_detail(item_id, notice, inputs, path)
+        return notice, inputs, str(path)
+
+    def attachments_action(self, item_id: int, form: dict[str, str]) -> str:
+        """Lädt die Anhänge des gewählten Items (nur auf Klick) und legt sie neu im Vault ab."""
+        return self.current_detail(item_id, self._attachments_core(item_id), form)
+
+    def export_action(self, item_id: int, form: dict[str, str]) -> str:
+        """Schreibt den Markdown-Export; verweigert bei vorhandener Datei."""
+        notice, fields, path = self._export_core(item_id, form)
+        return self.current_detail(item_id, notice, fields, path)
+
+    # --- JSON für die neue Oberfläche (/neu/); gleiche Prüfungen wie die HTML-Seiten ---
+
+    def api_overview(self) -> dict:
+        self.current_page()  # Policy, Scope und Abrufstand wie bei der alten Übersicht
+        with self.lock:
+            groups, updated = self.groups, self.updated
+        items = []
+        for name, rows in groups:
+            for item in rows:
+                item_id = item.get("id")
+                if type(item_id) is not int or item_id <= 0:
+                    continue
+                status = str(item.get("status") or "Unbekannt")
+                url = str(item.get("url") or "")
+                parts = urlsplit(url)
+                safe = parts.scheme == "https" and parts.hostname and not parts.username
+                items.append(
+                    {
+                        "id": item_id,
+                        "title": str(item.get("titel") or "(Ohne Titel)"),
+                        "status": status,
+                        "statusClass": status_class(status),
+                        "doku": str(item.get("doku_status") or "Nicht gesetzt"),
+                        "assignee": name,
+                        "url": url if safe else "",
+                    }
+                )
+        return {
+            "csrf": self.csrf,
+            "department": DASHBOARD_DEPARTMENT,
+            "updated": updated.strftime("%d.%m.%Y %H:%M") if updated else "",
+            "items": items,
+        }
+
+    def api_detail(
+        self,
+        item_id: int,
+        notice: str = "",
+        sections: dict[str, str] | None = None,
+        export_path: str = "",
+    ) -> dict:
+        policy, client, work_item, recheck = self._load_item(item_id)
+        additional, history = self._extras(client, item_id, work_item, recheck)
+        with self.lock:
+            files = self.attachment_results.get(item_id)
+        can_export = policy.allows("devops_export")
+        values = devops_export.prefill_sections(
+            work_item, client.web_url(item_id), additional, history
+        )
+        values = {**values, **(sections or {})}
+        summary = client._summary(work_item)
+        fields = work_item["fields"]
+        tags = fields.get("System.Tags") or ""
+        originals = []
+        for key in (
+            "Microsoft.VSTS.Common.AcceptanceCriteria",
+            "System.Description",
+            "Microsoft.VSTS.TCM.ReproSteps",
+        ):
+            value = fields.get(key) or ""
+            if not isinstance(value, str):
+                raise BrainError("Ungültiges Work-Item-Textfeld.")
+            originals.append(
+                {
+                    "label": TEXTFELDER[key],
+                    "source": key,
+                    "text": html_to_text(value).strip() or "Nicht vorhanden.",
+                }
+            )
+        status = str(summary["status"] or "Unbekannt")
+        target = devops_export.target_path(policy, work_item) if can_export else ""
+        recheck()
+        return {
+            "id": item_id,
+            "title": str(summary["titel"] or ""),
+            "type": str(summary["typ"] or ""),
+            "status": status,
+            "statusClass": status_class(status),
+            "doku": editorial_status(tags),
+            "assignee": str(summary["zugewiesen"] or ""),
+            "tags": str(tags),
+            "url": client.web_url(item_id),
+            "canExport": can_export,
+            "target": target,
+            "files": None
+            if files is None
+            else [
+                {"name": r.name, "status": r.status, "detail": r.detail, "path": r.path}
+                for r in files
+            ],
+            "sections": [
+                {"key": key, "title": title, "hint": hint, "value": values.get(key, "")}
+                for key, title, hint in devops_export.SECTIONS
+            ],
+            "standardTodos": list(devops_export.STANDARD_TODOS),
+            "originals": originals,
+            "history": None if history is None else "\n".join(history),
+            "additional": None
+            if additional is None
+            else [
+                {"label": row["label"], "field": row["feld"], "value": row["wert"]}
+                for row in additional
+            ],
+            "notice": notice,
+            "exportPath": export_path,
+            "commands": [
+                {"id": cid, "label": label, "text": text}
+                for cid, label, text in topics_commands(export_path)
+            ]
+            if export_path
+            else [],
+        }
+
+    def api_attachments(self, item_id: int, sections: dict[str, str]) -> dict:
+        return self.api_detail(item_id, self._attachments_core(item_id), sections)
+
+    def api_export(self, item_id: int, sections: dict[str, str]) -> dict:
+        notice, fields, path = self._export_core(item_id, sections)
+        return self.api_detail(item_id, notice, fields, path)
 
     def refresh_loop(
         self, stop: threading.Event, clock: Callable[[], datetime] = datetime.now
@@ -609,9 +742,91 @@ def make_handler(dashboard: Dashboard, port: int):
             self.end_headers()
             self.wfile.write(data)
 
+        def _send_json(self, code: int, payload: dict) -> None:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _get_neu(self) -> None:
+            """Neue Oberfläche: statische Dateien unter /neu/ und JSON unter /api/."""
+            api = re.fullmatch(r"/api/(items|item/([1-9][0-9]{0,9}))", self.path)
+            if api is not None:
+                try:
+                    payload = (
+                        dashboard.api_overview()
+                        if api.group(2) is None
+                        else dashboard.api_detail(int(api.group(2)))
+                    )
+                    code = 200
+                except (BrainError, OSError):
+                    payload = {"error": "Anzeige nicht verfügbar. Policy, Scope und Abruf prüfen."}
+                    code = 503
+                self._send_json(code, payload)
+                return
+            found = devops_ui.asset(self.path)
+            if found is None:
+                self.send_error(404)
+                return
+            data, kind = found
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", devops_ui.CSP)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _post_api(self, item_id: int, action: str) -> None:
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+            if ctype != "application/json":
+                self.send_error(415)
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or "")
+            except ValueError:
+                self.send_error(411)
+                return
+            if not 0 <= length <= MAX_FORM_BYTES:
+                self.send_error(413)
+                return
+            token = self.headers.get("X-CSRF-Token") or ""
+            if not hmac.compare_digest(token.encode(), dashboard.csrf.encode()):
+                self.send_error(403)
+                return
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                raw = body["sections"]
+                if not isinstance(raw, dict):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                self.send_error(400)
+                return
+            sections = {
+                key: value[:20000]
+                for key, _, _ in devops_export.SECTIONS
+                if isinstance((value := raw.get(key, "")), str)
+            }
+            try:
+                run = dashboard.api_attachments if action == "attachments" else dashboard.api_export
+                payload, code = run(item_id, sections), 200
+            except (BrainError, OSError):
+                payload = {"error": "Aktion nicht verfügbar. Policy, Scope und Abruf prüfen."}
+                code = 503
+            self._send_json(code, payload)
+
         def do_GET(self) -> None:
             if self.headers.get("Host") not in hosts:
                 self.send_error(400)
+                return
+            if self.path.startswith(("/api/", "/neu")):
+                self._get_neu()
                 return
             detail = re.fullmatch(r"/item/([1-9][0-9]{0,9})", self.path)
             if self.path != "/" and detail is None:
@@ -635,6 +850,10 @@ def make_handler(dashboard: Dashboard, port: int):
                 return
             if self.headers.get("Origin") not in origins:  # fremde Seiten dürfen nichts auslösen
                 self.send_error(403)
+                return
+            api = re.fullmatch(r"/api/item/([1-9][0-9]{0,9})/(attachments|export)", self.path)
+            if api is not None:
+                self._post_api(int(api.group(1)), api.group(2))
                 return
             action = re.fullmatch(r"/item/([1-9][0-9]{0,9})/(attachments|export)", self.path)
             if action is None:
@@ -694,6 +913,7 @@ def serve(port: int = 8765) -> None:
     worker = threading.Thread(target=dashboard.refresh_loop, args=(stop,), daemon=True)
     worker.start()
     print(f"Dashboard: http://127.0.0.1:{port}/ (Beenden: Strg+C)")
+    print(f"Neue Oberfläche: http://127.0.0.1:{port}/neu/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

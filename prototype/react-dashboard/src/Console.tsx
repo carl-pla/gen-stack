@@ -3,26 +3,24 @@
 'use client';
 
 /**
- * Work-Item-Übersicht — Canvas-Look (grauer Grund, weiße Panels, Top-Bar).
+ * Work-Item-Übersicht: Canvas-Look (grauer Grund, weiße Panels, Top-Bar).
+ * Daten kommen vom lokalen Python-Server (/api/…), gruppiert nach Status.
  *
- * Frame-first layout (see `npx @astryxdesign/cli docs layout`), distilled from
- * product-scale apps built with the design system:
- *
- *   Frame: header | grouped incident rows (fill) | inspector 380 (resizable)
- *
- * Responsive contract:
- *   > 1024px  header | rows | inspector 380
- *   <= 1024px inspector hidden; rows keep full width, and choosing a row
- *             opens its details in a bottom sheet
- *
- * Container policy (tracker archetype): dense data renders as rows —
- * edge-to-edge lists grouped by status, zero cards. Status is carried by
- * StatusDot (severity) and Token (state), not decorative badges.
+ *   > 1024px  Top-Bar | Liste | Details (480)
+ *   <= 1024px Details öffnen sich in einem Bottom-Sheet
  */
 
-import {useEffect, useMemo, useState, type CSSProperties} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
 
-import {ITEMS, SECTION_TITLES} from './data';
+import {
+  loadDetail,
+  loadOverview,
+  runAction,
+  type Detail,
+  type Item,
+  type Overview,
+  type StatusClass,
+} from './api';
 
 import {
   HStack,
@@ -33,7 +31,9 @@ import {
   VStack,
 } from '@astryxdesign/core/Layout';
 import {Avatar} from '@astryxdesign/core/Avatar';
+import {Banner} from '@astryxdesign/core/Banner';
 import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
+import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -47,9 +47,9 @@ import {
   usePowerSearchConfig,
 } from '@astryxdesign/core/PowerSearch';
 import type {PowerSearchFilter} from '@astryxdesign/core/PowerSearch';
+import {Spinner} from '@astryxdesign/core/Spinner';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import {TextArea} from '@astryxdesign/core/TextArea';
-import {Timestamp} from '@astryxdesign/core/Timestamp';
 import {Token} from '@astryxdesign/core/Token';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {BottomSheet} from '@astryxdesign/core/BottomSheet';
@@ -96,59 +96,57 @@ const styles: Record<string, CSSProperties> = {
   },
   rows: {overflowY: 'auto', minHeight: 0},
   inspector: {padding: 'var(--spacing-4)'},
+  pre: {whiteSpace: 'pre-wrap', margin: 0, fontFamily: 'inherit'},
 };
 
-type Status = 'Active' | 'Blocked' | 'Resolved';
-
-interface Incident extends Record<string, unknown> {
-  id: string;
-  title: string;
-  typ: string;
-  status: Status;
-  doku: string;
-  zugewiesen: string;
-  changed: string;
-  url: string;
-  sections: string[];
-}
-
-const INCIDENTS: Incident[] = ITEMS;
-
-const STATUS_ORDER: Status[] = ['Active', 'Blocked', 'Resolved'];
-const STATUS_TOKEN_COLOR: Record<Status, 'blue' | 'red' | 'green'> = {
-  Active: 'blue',
-  Blocked: 'red',
-  Resolved: 'green',
+const CLASS_ORDER: Record<StatusClass, number> = {active: 0, blocked: 1, other: 2, done: 3};
+const STATUS_DOT: Record<StatusClass, 'accent' | 'error' | 'success' | 'neutral'> = {
+  active: 'accent',
+  blocked: 'error',
+  done: 'success',
+  other: 'neutral',
 };
-const STATUS_DOT: Record<Status, 'info' | 'error' | 'success'> = {
-  Active: 'info',
-  Blocked: 'error',
-  Resolved: 'success',
+const STATUS_TOKEN: Record<StatusClass, 'blue' | 'red' | 'green' | 'gray'> = {
+  active: 'blue',
+  blocked: 'red',
+  done: 'green',
+  other: 'gray',
 };
-const STATUS_VALUES = STATUS_ORDER.map(v => ({value: v, label: v}));
 
 const fieldDefs = [
   {key: 'title', type: 'string', label: 'Titel'},
-  {key: 'status', type: 'enum', label: 'TFS-Status', enumValues: STATUS_VALUES},
+  {key: 'status', type: 'string', label: 'TFS-Status'},
   {key: 'doku', type: 'string', label: 'Doku-Status'},
-  {key: 'zugewiesen', type: 'string', label: 'Zugewiesen'},
+  {key: 'assignee', type: 'string', label: 'Zugewiesen'},
 ] as const;
 
-function IncidentRows({
-  incidents,
+/** Verschiedene Status im Original, Reihenfolge: aktiv, blockiert, sonstige, erledigt. */
+function statusList(items: Item[]): {status: string; statusClass: StatusClass}[] {
+  const seen = new Map<string, StatusClass>();
+  for (const item of items) seen.set(item.status, item.statusClass);
+  return [...seen.entries()]
+    .map(([status, statusClass]) => ({status, statusClass}))
+    .sort(
+      (a, b) =>
+        CLASS_ORDER[a.statusClass] - CLASS_ORDER[b.statusClass] ||
+        a.status.localeCompare(b.status, 'de'),
+    );
+}
+
+function Rows({
+  items,
   selectedId,
   onSelect,
   onCopy,
 }: {
-  incidents: Incident[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onCopy: (incident: Incident) => void;
+  items: Item[];
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+  onCopy: (id: number) => void;
 }) {
-  const groups = STATUS_ORDER.map(status => ({
-    status,
-    items: incidents.filter(incident => incident.status === status),
-  })).filter(group => group.items.length > 0);
+  const groups = statusList(items)
+    .map(group => ({...group, items: items.filter(i => i.status === group.status)}))
+    .filter(group => group.items.length > 0);
 
   if (groups.length === 0) {
     return (
@@ -173,40 +171,32 @@ function IncidentRows({
             </Text>
           </HStack>
           <List density="compact" hasDividers>
-            {group.items.map(incident => (
+            {group.items.map(item => (
               <ListItem
-                key={incident.id}
-                label={incident.title}
-                description={`${incident.id} · ${incident.typ} · ${incident.zugewiesen}`}
+                key={item.id}
+                label={item.title}
+                description={`${item.id} · ${item.assignee}`}
                 startContent={
-                  <StatusDot
-                    variant={STATUS_DOT[incident.status]}
-                    label={incident.status}
-                  />
+                  <StatusDot variant={STATUS_DOT[item.statusClass]} label={item.status} />
                 }
                 endContent={
                   <HStack gap={2} vAlign="center">
-                    <Token size="sm" color="gray" label={incident.doku} />
-                    <Timestamp
-                      value={incident.changed}
-                      format="date_time"
-                      color="secondary"
-                    />
+                    <Token size="sm" color="gray" label={item.doku} />
                     <IconButton
-                      label={`ID ${incident.id} kopieren`}
+                      label={`ID ${item.id} kopieren`}
                       tooltip="ID kopieren"
                       icon={<Icon icon={ClipboardDocumentIcon} />}
                       variant="ghost"
                       size="sm"
                       onClick={e => {
                         e.stopPropagation();
-                        onCopy(incident);
+                        onCopy(item.id);
                       }}
                     />
                   </HStack>
                 }
-                onClick={() => onSelect(incident.id)}
-                isSelected={incident.id === selectedId}
+                onClick={() => onSelect(item.id)}
+                isSelected={item.id === selectedId}
               />
             ))}
           </List>
@@ -216,145 +206,283 @@ function IncidentRows({
   );
 }
 
-function IncidentInspector({
-  incident,
-  onExport,
-  onSave,
+function Inspector({
+  detail,
+  draft,
+  isDirty,
+  busy,
+  onChange,
+  onAction,
+  onCopyText,
   style,
 }: {
-  incident: Incident;
-  onExport: (incident: Incident) => void;
-  onSave: (incident: Incident) => void;
+  detail: Detail;
+  draft: Record<string, string>;
+  isDirty: boolean;
+  busy: 'attachments' | 'export' | null;
+  onChange: (key: string, value: string) => void;
+  onAction: (action: 'attachments' | 'export') => void;
+  onCopyText: (text: string) => void;
   style?: CSSProperties;
 }) {
-  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
-  const [saved, setSaved] = useState<Record<string, string[]>>({});
-  const draft = drafts[incident.id];
-  const values = draft ?? saved[incident.id] ?? incident.sections;
-  const isDirty = draft !== undefined;
-
-  const save = () => {
-    setSaved({...saved, [incident.id]: values});
-    const {[incident.id]: _gone, ...rest} = drafts;
-    setDrafts(rest);
-    onSave(incident);
-  };
-
+  const failed = /nicht|fehl/i.test(detail.notice);
   return (
     <VStack gap={4} style={style}>
       <VStack gap={2}>
-        <HStack gap={2} vAlign="center">
-          <StatusDot
-            variant={STATUS_DOT[incident.status]}
-            label={incident.status}
-          />
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <StatusDot variant={STATUS_DOT[detail.statusClass]} label={detail.status} />
           <Text type="supporting" color="secondary">
-            {incident.typ} {incident.id}
+            {detail.type} {detail.id}
           </Text>
-          <Token
-            size="sm"
-            color={STATUS_TOKEN_COLOR[incident.status]}
-            label={incident.status}
-          />
-          {isDirty && <Token size="sm" color="orange" label="Ungespeichert" />}
+          <Token size="sm" color={STATUS_TOKEN[detail.statusClass]} label={detail.status} />
+          {isDirty && <Token size="sm" color="orange" label="Bearbeitet" />}
         </HStack>
-        <Heading level={2}>{incident.title}</Heading>
+        <Heading level={2}>{detail.title}</Heading>
       </VStack>
 
-      <HStack gap={2}>
-        <Button label="Speichern" size="sm" isDisabled={!isDirty} onClick={save} />
+      <HStack gap={2} wrap="wrap">
         <Button
-          label="Als Markdown exportieren"
+          label="Anhänge laden"
           variant="secondary"
           size="sm"
-          onClick={() => onExport(incident)}
+          isDisabled={!detail.canExport || busy !== null}
+          isLoading={busy === 'attachments'}
+          onClick={() => onAction('attachments')}
         />
-        <Button label="Azure öffnen" variant="secondary" size="sm" href={incident.url} />
+        <Button
+          label="Als Markdown exportieren"
+          size="sm"
+          isDisabled={!detail.canExport || busy !== null}
+          isLoading={busy === 'export'}
+          onClick={() => onAction('export')}
+        />
+        {detail.url && (
+          <Button label="Azure öffnen" variant="secondary" size="sm" href={detail.url} target="_blank" rel="noopener noreferrer" />
+        )}
       </HStack>
+
+      {!detail.canExport && (
+        <Banner
+          status="info"
+          title="Export nicht freigegeben"
+          description="In der Policy fehlt [azdevops] export_ordner (oder die Abteilungsfreigabe). Nichts wird abgerufen oder gespeichert."
+          collapsible={false}
+        />
+      )}
+      {detail.notice && (
+        <Banner status={failed ? 'warning' : 'success'} title={detail.notice} collapsible={false} />
+      )}
+      {detail.canExport && detail.target && (
+        <Text type="supporting" color="secondary">
+          Export-Ziel: {detail.target} (nur neu, nichts wird überschrieben)
+        </Text>
+      )}
 
       <Divider />
 
       <MetadataList columns="single" label={{position: 'start', width: 112}}>
         <MetadataListItem label="Doku-Status">
-          <Text type="body">{incident.doku}</Text>
+          <Text type="body">{detail.doku}</Text>
         </MetadataListItem>
         <MetadataListItem label="Zugewiesen">
           <HStack gap={2} vAlign="center">
-            <Avatar name={incident.zugewiesen} size="xsm" />
-            <Text type="body">{incident.zugewiesen}</Text>
+            <Avatar name={detail.assignee} size="xsm" />
+            <Text type="body">{detail.assignee}</Text>
           </HStack>
         </MetadataListItem>
-        <MetadataListItem label="Geändert">
-          <Timestamp value={incident.changed} format="date_time" />
+        <MetadataListItem label="Tags">
+          <Text type="body">{detail.tags || 'Keine'}</Text>
         </MetadataListItem>
       </MetadataList>
 
+      {detail.files !== null && (
+        <>
+          <Divider />
+          <VStack gap={1}>
+            <Heading level={3}>📎 Anhänge</Heading>
+            {detail.files.length === 0 ? (
+              <Text type="supporting" color="secondary">Keine Anhänge am Item.</Text>
+            ) : (
+              detail.files.map(f => (
+                <Text type="body" key={f.name}>
+                  {f.name}: <strong>{f.status}</strong>
+                  {f.detail ? ` (${f.detail})` : ''}
+                  {f.path ? ` · ${f.path}` : ''}
+                </Text>
+              ))
+            )}
+          </VStack>
+        </>
+      )}
+
+      {detail.commands.length > 0 && (
+        <>
+          <Divider />
+          <VStack gap={2}>
+            <Heading level={3}>Auswertung starten</Heading>
+            <Text type="supporting" color="secondary">
+              In Copilot den Befehl einfügen. Die Auswertung fragt vor der Fluid-Topics-Suche nach deiner Bestätigung.
+            </Text>
+            {detail.commands.map(c => (
+              <HStack gap={2} vAlign="center" key={c.id}>
+                <StackItem size="fill">
+                  <VStack gap={0}>
+                    <Text type="supporting" color="secondary">{c.label}</Text>
+                    <Text type="body" style={styles.pre}>{c.text}</Text>
+                  </VStack>
+                </StackItem>
+                <IconButton
+                  label={`${c.label} kopieren`}
+                  tooltip="Kopieren"
+                  icon={<Icon icon={ClipboardDocumentIcon} />}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onCopyText(c.text)}
+                />
+              </HStack>
+            ))}
+          </VStack>
+        </>
+      )}
+
       <Divider />
 
-      {SECTION_TITLES.map(([title, hint], i) => (
-        <VStack gap={1} key={title}>
-          <Heading level={3}>{title}</Heading>
-          <Text type="supporting" color="secondary">
-            {hint}
-          </Text>
+      {detail.sections.map(section => (
+        <VStack gap={1} key={section.key}>
+          <Heading level={3}>{section.title}</Heading>
+          <Text type="supporting" color="secondary">{section.hint}</Text>
+          {section.key === 'todos' && (
+            <VStack gap={0}>
+              {detail.standardTodos.map(t => (
+                <Text type="supporting" color="secondary" key={t}>☐ {t}</Text>
+              ))}
+            </VStack>
+          )}
           <TextArea
-            label={title}
+            label={section.title}
             isLabelHidden
-            value={values[i]}
-            onChange={v =>
-              setDrafts({
-                ...drafts,
-                [incident.id]: values.map((x, j) => (j === i ? v : x)),
-              })
-            }
+            isReadOnly={!detail.canExport}
+            value={draft[section.key] ?? section.value}
+            onChange={v => onChange(section.key, v)}
           />
         </VStack>
       ))}
+
+      <Divider />
+
+      <Collapsible defaultIsOpen={false} trigger={<Text type="label">Originalquellen aus Azure</Text>}>
+        <VStack gap={3}>
+          {detail.originals.map(o => (
+            <VStack gap={1} key={o.source}>
+              <Heading level={4}>{o.label}</Heading>
+              <Text type="supporting" color="secondary">Quelle: {o.source}</Text>
+              <Text type="body" style={styles.pre}>{o.text}</Text>
+            </VStack>
+          ))}
+          <VStack gap={1}>
+            <Heading level={4}>Verlauf (letzte Ereignisse)</Heading>
+            <Text type="body" style={styles.pre}>
+              {detail.history === null
+                ? 'Abruf des Verlaufs fehlgeschlagen.'
+                : detail.history || 'Keine Ereignisse vorhanden.'}
+            </Text>
+          </VStack>
+          <VStack gap={1}>
+            <Heading level={4}>Additional Info</Heading>
+            {detail.additional === null ? (
+              <Text type="body">Abruf fehlgeschlagen oder Additional-Info-Reiter nicht verfügbar.</Text>
+            ) : detail.additional.length === 0 ? (
+              <Text type="body">Keine befüllten Felder.</Text>
+            ) : (
+              detail.additional.map(row => (
+                <VStack gap={0} key={row.field}>
+                  <Text type="supporting" color="secondary">{row.label} ({row.field})</Text>
+                  <Text type="body" style={styles.pre}>{row.value}</Text>
+                </VStack>
+              ))
+            )}
+          </VStack>
+        </VStack>
+      </Collapsible>
     </VStack>
   );
 }
 
-export default function IncidentConsolePage({
+export default function Console({
   mode,
   onModeChange,
 }: {
   mode: 'light' | 'dark';
   onModeChange: (mode: 'light' | 'dark') => void;
 }) {
-  const [incidents] = useState(INCIDENTS);
-  const [statusFilter, setStatusFilter] = useState<'all' | Status>('all');
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const showToast = useToast();
+  const toast = useCallback(
+    (body: string, uniqueID: string) => showToast({body, uniqueID}),
+    [showToast],
+  );
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [error, setError] = useState('');
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [detailError, setDetailError] = useState('');
+  const [busy, setBusy] = useState<'attachments' | 'export' | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, Record<string, string>>>({});
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [filters, setFilters] = useState<PowerSearchFilter[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(INCIDENTS[0].id);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selectedRef = useRef<number | null>(null);
+  selectedRef.current = selectedId;
   const {config, applyFilters} = usePowerSearchConfig(fieldDefs, 'Work Items');
-
   const isNarrow = useMediaQuery('(max-width: 1024px)');
 
+  // Übersicht laden und alle 5 Minuten erneuern (wie die alte Seite).
+  useEffect(() => {
+    const load = () =>
+      loadOverview().then(
+        data => {
+          setOverview(data);
+          setError('');
+        },
+        (e: Error) => setError(e.message),
+      );
+    void load();
+    const timer = setInterval(() => void load(), 300_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const items = useMemo(() => overview?.items ?? [], [overview]);
+
   const visible = useMemo(() => {
-    const searched = applyFilters(filters, incidents);
-    return statusFilter === 'all'
-      ? searched
-      : searched.filter(incident => incident.status === statusFilter);
-  }, [filters, applyFilters, statusFilter, incidents]);
+    const searched = applyFilters(filters, items);
+    return statusFilter === 'all' ? searched : searched.filter(i => i.status === statusFilter);
+  }, [filters, applyFilters, statusFilter, items]);
 
   // Reihenfolge wie angezeigt (nach Status gruppiert) für die Pfeiltasten.
   const ordered = useMemo(
-    () =>
-      STATUS_ORDER.flatMap(s => visible.filter(incident => incident.status === s)),
+    () => statusList(visible).flatMap(g => visible.filter(i => i.status === g.status)),
     [visible],
   );
 
-  const selected =
-    incidents.find(incident => incident.id === selectedId) ?? null;
-
-  const [wasNarrow, setWasNarrow] = useState(isNarrow);
-  if (wasNarrow !== isNarrow) {
-    setWasNarrow(isNarrow);
-    if (!isNarrow) {
-      setIsSheetOpen(false);
+  // Gewähltes Item muss sichtbar sein; sonst das erste sichtbare wählen.
+  useEffect(() => {
+    if (ordered.length > 0 && !ordered.some(i => i.id === selectedId)) {
+      setSelectedId(ordered[0].id);
     }
-  }
+  }, [ordered, selectedId]);
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    setDetail(null);
+    setDetailError('');
+    loadDetail(selectedId).then(
+      d => !cancelled && setDetail(d),
+      (e: Error) => !cancelled && setDetailError(e.message),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -362,7 +490,7 @@ export default function IncidentConsolePage({
       if (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
-      const i = ordered.findIndex(incident => incident.id === selectedId);
+      const i = ordered.findIndex(item => item.id === selectedId);
       const next = ordered[Math.min(ordered.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))];
       if (next) setSelectedId(next.id);
     };
@@ -370,58 +498,86 @@ export default function IncidentConsolePage({
     return () => window.removeEventListener('keydown', onKey);
   }, [ordered, selectedId]);
 
-  const counts = (s: Status) => incidents.filter(i => i.status === s).length;
-
-  const toast = (body: string, uniqueID: string) => showToast({body, uniqueID});
-  const exportItem = (incident: Incident) =>
-    // Prototyp: hier käme der Aufruf des Python-Exports.
-    toast(`Prototyp: Export von ${incident.id} würde hier starten`, `export-${incident.id}`);
-  const saveItem = (incident: Incident) =>
-    toast(`${incident.id} gespeichert (Prototyp)`, `save-${incident.id}`);
-  const copyId = (incident: Incident) => {
-    void navigator.clipboard?.writeText(incident.id).catch(() => undefined);
-    toast(`ID ${incident.id} kopiert`, `copy-${incident.id}`);
+  const copy = (text: string, label: string) => {
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    toast(`${label} kopiert`, `copy-${text}`);
   };
 
-  const selectIncident = (id: string) => {
-    setSelectedId(id);
-    if (isNarrow) {
-      setIsSheetOpen(true);
+  const act = async (action: 'attachments' | 'export') => {
+    if (!detail || !overview) return;
+    const id = detail.id;
+    const values = Object.fromEntries(
+      detail.sections.map(s => [s.key, drafts[id]?.[s.key] ?? s.value]),
+    );
+    setBusy(action);
+    try {
+      const next = await runAction(id, action, overview.csrf, values);
+      if (selectedRef.current === id) setDetail(next);
+      setDrafts(({[id]: _gone, ...rest}) => rest);
+    } catch (e) {
+      toast((e as Error).message, `err-${action}`);
+    } finally {
+      setBusy(null);
     }
   };
 
-  const inspector = selected ? (
-    <IncidentInspector
-      incident={selected}
-      onExport={exportItem}
-      onSave={saveItem}
+  const selectItem = (id: number) => {
+    setSelectedId(id);
+    if (isNarrow) setIsSheetOpen(true);
+  };
+
+  const statuses = statusList(items);
+  const count = (status: string) => items.filter(i => i.status === status).length;
+
+  const inspector = detail ? (
+    <Inspector
+      detail={detail}
+      draft={drafts[detail.id] ?? {}}
+      isDirty={drafts[detail.id] !== undefined}
+      busy={busy}
+      onChange={(key, value) =>
+        setDrafts(d => ({...d, [detail.id]: {...(d[detail.id] ?? {}), [key]: value}}))
+      }
+      onAction={act}
+      onCopyText={text => copy(text, 'Text')}
       style={isNarrow ? undefined : styles.inspector}
     />
-  ) : null;
+  ) : detailError ? (
+    <EmptyState title="Details nicht verfügbar" description={detailError} icon={<Icon icon={DocumentTextIcon} size="lg" />} isCompact />
+  ) : (
+    <VStack gap={2} hAlign="center" style={styles.inspector}>
+      <Spinner aria-label="Details werden geladen" label="Details werden geladen …" />
+    </VStack>
+  );
 
   const topBar = (
     <HStack gap={3} vAlign="center" style={styles.topBar}>
       <Avatar name="Synapse" shape="rounded" size="sm" tooltip={false} />
       <StackItem size="fill">
-        <Breadcrumbs variant="supporting" label="Pfad">
-          <BreadcrumbItem>DI AUT SP SYS IM 4</BreadcrumbItem>
-          <BreadcrumbItem isCurrent>Work Items</BreadcrumbItem>
-        </Breadcrumbs>
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Breadcrumbs variant="supporting" label="Pfad">
+            <BreadcrumbItem>{overview?.department ?? 'Work Items'}</BreadcrumbItem>
+            <BreadcrumbItem isCurrent>Work Items</BreadcrumbItem>
+          </Breadcrumbs>
+          {overview && (
+            <Text type="supporting" color="secondary">Stand: {overview.updated}</Text>
+          )}
+        </HStack>
       </StackItem>
       <HStack gap={1} vAlign="center" wrap="wrap">
         <Button
-          label={`Alle ${incidents.length}`}
+          label={`Alle ${items.length}`}
           size="sm"
           variant={statusFilter === 'all' ? 'primary' : 'ghost'}
           onClick={() => setStatusFilter('all')}
         />
-        {STATUS_ORDER.map(s => (
+        {statuses.map(({status}) => (
           <Button
-            key={s}
-            label={`${s} ${counts(s)}`}
+            key={status}
+            label={`${status} ${count(status)}`}
             size="sm"
-            variant={statusFilter === s ? 'primary' : 'ghost'}
-            onClick={() => setStatusFilter(statusFilter === s ? 'all' : s)}
+            variant={statusFilter === status ? 'primary' : 'ghost'}
+            onClick={() => setStatusFilter(statusFilter === status ? 'all' : status)}
           />
         ))}
       </HStack>
@@ -431,11 +587,6 @@ export default function IncidentConsolePage({
         icon={<Icon icon={mode === 'light' ? MoonIcon : SunIcon} />}
         variant="ghost"
         onClick={() => onModeChange(mode === 'light' ? 'dark' : 'light')}
-      />
-      <Avatar
-        name="Carl Placek"
-        size="sm"
-        onClick={() => toast('Profil (Prototyp)', 'profile')}
       />
     </HStack>
   );
@@ -447,19 +598,31 @@ export default function IncidentConsolePage({
           <PowerSearch
             config={config}
             filters={filters}
-            onChange={newFilters => setFilters([...newFilters])}
+            onChange={f => setFilters([...f])}
             placeholder="Work Items suchen ..."
             resultCount={visible.length}
           />
         </StackItem>
       </HStack>
       <StackItem size="fill" style={styles.rows}>
-        <IncidentRows
-          incidents={visible}
-          selectedId={isNarrow && !isSheetOpen ? null : (selected?.id ?? null)}
-          onSelect={selectIncident}
-          onCopy={copyId}
-        />
+        {error ? (
+          <EmptyState
+            title="Anzeige nicht verfügbar"
+            description={error}
+            icon={<Icon icon={DocumentTextIcon} size="lg" />}
+          />
+        ) : overview === null ? (
+          <VStack gap={2} hAlign="center" style={styles.inspector}>
+            <Spinner aria-label="Work Items werden geladen" label="Work Items werden geladen …" />
+          </VStack>
+        ) : (
+          <Rows
+            items={visible}
+            selectedId={isNarrow && !isSheetOpen ? null : selectedId}
+            onSelect={selectItem}
+            onCopy={id => copy(String(id), `ID ${id}`)}
+          />
+        )}
       </StackItem>
     </VStack>
   );
@@ -476,22 +639,24 @@ export default function IncidentConsolePage({
             </StackItem>
             {!isNarrow && (
               <VStack role="complementary" aria-label="Work-Item-Details" style={styles.inspectorPanel}>
-                {inspector ?? (
+                {selectedId === null ? (
                   <EmptyState
                     title="Kein Work Item gewählt"
                     description="Wähle eine Zeile, um die Abschnitte zu sehen."
                     icon={<Icon icon={DocumentTextIcon} size="lg" />}
                     isCompact
                   />
+                ) : (
+                  inspector
                 )}
               </VStack>
             )}
           </HStack>
-          {isNarrow && selected && (
+          {isNarrow && selectedId !== null && (
             <BottomSheet
               isOpen={isSheetOpen}
               onOpenChange={setIsSheetOpen}
-              label={selected.title}
+              label={detail?.title ?? 'Work-Item-Details'}
               padding={4}>
               {inspector}
             </BottomSheet>

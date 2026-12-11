@@ -44,6 +44,8 @@ Version in `pyproject.toml` und `.claude-plugin/plugin.json` gemeinsam erhöhen.
 | `cli.py`, `cli_extra.py` | Argumente → Funktionen | nie |
 | `m365/` | Graph-Client (urllib), Auth (MSAL), Mail, Teams, Render, Pull | nur über `inbox.add`; `auth.py` nur Token-Cache-Ordner |
 | `mcp_server.py` | Tools je nach Policy | nur über `inbox.add` |
+| `devops_dashboard.py`, `devops_ui.py` | lokales Dashboard: altes HTML unter `/`, neue Oberfläche unter `/neu/` (JSON `/api/`) | nur Export/Anhänge über `devops_export` |
+| `dashboard_ui/` | **gebautes** Bundle der neuen Oberfläche, nie von Hand ändern: `cd prototype/react-dashboard && npm run build` | – |
 
 `tests/test_readonly.py` prüft per AST, dass nur die erlaubten Module Schreibaufrufe enthalten.
 
