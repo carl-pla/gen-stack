@@ -8,6 +8,8 @@ disable-model-invocation: true
 # Azure-DevOps-Dashboard
 
 Diese Aufgabe läuft in der Rolle `devops-analyst`. Sie ist nur lesend und auf Quelle/Abteilung beschränkt.
+Die Schaltflächen „Anhänge laden“ und „Als Markdown exportieren“ in der Detailseite löst ausschließlich der Benutzer
+im Browser aus; der Agent führt weder `brain devops export` aus noch ruft er die Formulare auf.
 
 Das Dashboard zeigt ausschließlich Azure-DevOps-Work-Items der Abteilung `DI AUT SP SYS IM 4`
 lokal im Browser. Die Abteilung muss in der persönlichen Policy freigegeben sein. Es liest Daten nur
@@ -28,3 +30,6 @@ Items mit TFS-Status `Done`, `Closed` oder `Completed` werden ausgeblendet; `Res
 7. Der Doku-Status ergibt sich ausschließlich aus den Tags `doku-in-bearbeitung`,
    `doku-im-review`, `doku-in-uebersetzung`. Fehlende oder widersprüchliche Tags ausdrücklich
    nennen; TFS-Status und andere Tags nicht umdeuten. Tags werden nur in Azure manuell gepflegt.
+8. Auf Nachfrage erklären: Anhänge und Export sind nur mit lokal gesetztem `export_ordner` in der Policy
+   möglich, schreiben nur neue Dateien in `<export_ordner>/<Typ>/<ID Titel>/` und werden erst durch Klick
+   ausgelöst. Danach kann der Benutzer `/gen-stack:devops-topics <Pfad>` selbst starten.

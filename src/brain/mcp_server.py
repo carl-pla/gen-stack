@@ -216,6 +216,32 @@ def quellen_tools(policy: pol.Policy) -> dict[str, Callable]:
 
         out["devops_abteilungen"] = devops_abteilungen
 
+    if policy.allows("devops_export"):
+
+        def devops_export(
+            id: int, mit_anhaengen: bool = False, eingaben: dict[str, str] | None = None
+        ):
+            """Work Item der freigegebenen Abteilung nach template.md exportieren (nur neue Dateien
+            im Policy-Ordner export_ordner). Nur auf ausdrückliche Bitte; Anhänge nur mit
+            mit_anhaengen=True. eingaben: Abschnittsname -> Text (verortung, stand, entscheidungen,
+            todos, terminologie, grundlagen, fragen); Fehlendes bleibt als fehlend markiert."""
+            from brain import devops_export as export
+            from brain.devops_dashboard import DASHBOARD_DEPARTMENT
+
+            current = pol.load()
+            current.require("devops_export")
+            allowed = {key for key, _, _ in export.SECTIONS}
+            clean = {
+                k: v for k, v in (eingaben or {}).items() if k in allowed and isinstance(v, str)
+            }
+            path, files = export.run_export(
+                _q("azdevops"), current, id, DASHBOARD_DEPARTMENT, clean, mit_anhaengen
+            )
+            report = [{"name": f.name, "status": f.status, "detail": f.detail} for f in files or []]
+            return {"export": path, "anhaenge": report if files is not None else "nicht geladen"}
+
+        out["devops_export"] = devops_export
+
     if policy.allows("quelle_fluidtopics"):
 
         def ft_suche(begriff: str, sprache: str = "", limit: int = 10):

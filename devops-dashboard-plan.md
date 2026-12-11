@@ -76,4 +76,8 @@ freigegebenen Fluid-Topics-MCP nach passenden Topics suchen.
 
 ## Status
 
-Dies ist ein Plan. Die beschriebenen Erweiterungen sind noch nicht implementiert.
+Umgesetzt (Version 0.9.13): Anhänge laden, Export nach `template.md`, Policy-Aktion `devops_export` mit
+lokalem `export_ordner`, CLI `brain devops attachments|export`, MCP-Tool `devops_export` und der Skill
+`devops-topics` (Rolle `devops-auswerter`). Ablage: `<export_ordner>/<Typ>/<ID Titel>/` mit
+`Export <ID>.md` und `anhaenge/`. Offen: Bildauswertung hängt von der Copilot-Umgebung ab; keine
+automatische Texterkennung für gescannte PDFs.

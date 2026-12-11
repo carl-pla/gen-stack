@@ -12,3 +12,5 @@ Sortiere meine Inbox nach den Regeln in `AGENTS.md` ein.
 4. Als Trockenlauf zeigen: erst `brain set "<notiz>" type=… up="[[…]]"`, dann `brain move "<notiz>" "<ordner>"`.
 5. Erst nach meinem OK dieselben Befehle mit `--apply`. Nie auf Verdacht verschieben, nie löschen.
 6. Ergänzungen an bestehenden Notizen (Backlinks, Gesprächsnotizen) nur als Liste vorschlagen, außer der Modus ist `voll`.
+7. Auto-Lauf (nur wenn ausdrücklich beauftragt): nur Trockenlauf, nie `--apply`; alles als eine Notiz `Vorschlag YYYY-MM-DD`
+   per `brain inbox add` ablegen. Eine vorhandene Vorschlagsnotiz zuerst prüfen und nach meinem OK ausführen.

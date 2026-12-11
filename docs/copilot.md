@@ -39,6 +39,8 @@ in `.github/skills/setup/` des Repos.
    Items nur nach Nennung und Bestätigung des konkreten Profils und eines engen Filters abfragen. Das Profil
    übernimmt keine Identität; TFS-Zugriff erfolgt mit dem PAT des Users. Entra-OAuth ist für Azure DevOps
    Server/TFS nicht verfügbar.
+   Ist `export_ordner` lokal gesetzt, bietet der Server zusätzlich `devops_export` (nur neue Dateien, nur auf
+   ausdrückliche Bitte); die Auswertung eines Exports startet `/devops-topics <Pfad>` im Repo.
 6. Für den gezielten Import steht `/quellen-import` bereit, für Präsentationen in einem separaten Ordner `/slidev`.
 
 ## Beispiele

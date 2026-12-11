@@ -101,6 +101,7 @@ Pfade fehlen, ist ein separater Standard-Vault eine Möglichkeit; die fehlenden 
 | GitLab, TFS oder Fluid Topics | `quellen-importeur` | `/gen-stack:quellen-import` bzw. `/quellen-import` | Quelle, Suchumfang und einzelnes Objekt auswählen; Import nach Bestätigung. |
 | Mail / Teams | `m365-assistent` | `/gen-stack:m365` bzw. `/m365-abholen` im Copilot-Vault | Optionaler Microsoft-Graph-Zugang und getrennte Freigabe erforderlich. |
 | DevOps-Übersicht | `devops-analyst` | `/gen-stack:devops-dashboard` bzw. `/devops-dashboard` | Lokale Browserseite nur für die freigegebene Abteilung `DI AUT SP SYS IM 4`; Details erst beim Anklicken. |
+| Work-Item-Export auswerten | `devops-auswerter` | `/gen-stack:devops-topics` bzw. `/devops-topics` | Export lesen, Suchbegriffe bestätigen lassen, mögliche Fluid-Topics-Treffer zeigen; Ergebnis nur als neue Inbox-Notiz. |
 | Quellen-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Quellen.md` im Vault | Persönliche Markdown-Übersicht für ausgewählte Einträge; kein Live-Dashboard und kein automatischer Abgleich. |
 | Netzwerk-Dashboard | keine feste Rolle | `99_Meta/Dashboards/Dashboard Netzwerk.md` im Vault | Markdown-Vorlage für Kontakte und Follow-ups; kein automatischer Datenabruf. |
 | Präsentation | `praesentations-autor` | `/gen-stack:slidev` bzw. `/slidev` | Separater Slidev-Projektordner außerhalb des Vaults, nach Auswahl der Quellen. |
@@ -116,10 +117,11 @@ setzen die technischen Grenzen.
 | Rolle | Befehle | Agent-Werkzeuge | Rechte |
 |---|---|---|---|
 | `wissens-scout` | `/fragen`, `/brain` | `Bash` (brain-CLI) | Nur `search`, `read`, `related`; Modus `aus`, kein Schreibzugriff über `brain`. |
-| `inbox-kurator` | `/notiz`, `/inbox-einsortieren` | `Bash` (brain-CLI) | Inbox ergänzen; Verschieben/Setzen erst nach Trockenlauf und Freigabe im Modus `einsortieren`. |
+| `inbox-kurator` | `/notiz`, `/inbox-einsortieren` | `Bash` (brain-CLI) | Inbox ergänzen; Verschieben/Setzen erst nach Trockenlauf und Freigabe im Modus `einsortieren`. Im geplanten „Auto-Lauf“ nur Trockenlauf und eine Notiz `Vorschlag YYYY-MM-DD`. |
 | `quellen-importeur` | `/quellen-import` | `Bash` (brain-CLI) | GitLab, Azure DevOps/TFS und Fluid Topics einzeln freigeben; Ablage nur über die Inbox. |
 | `m365-assistent` | `/m365-abholen`, `/m365` | `Bash` (brain-CLI) | Outlook/Teams lesen; Pull nur mit Freigabe und Modus `inbox`. |
 | `devops-analyst` | `/devops-dashboard` | `Bash` (brain-CLI) | Nur lesen; Quelle und Abteilung `DI AUT SP SYS IM 4` müssen freigegeben sein. |
+| `devops-auswerter` | `/devops-topics` | `Bash` (brain-CLI) | Export und Fluid Topics nur lesen; Suchbegriffe vorher bestätigen; Ergebnis nur über `brain inbox add`. |
 | `praesentations-autor` | `/slidev` | `Bash` (brain-CLI/Slidev) | Vault nur lesen; Schreiben ausschließlich im bestätigten Slidev-Ordner außerhalb des Vaults. |
 
 Die Rollen ergänzen die persönliche Policy: Sie begrenzen Werkzeuge und Abläufe zusätzlich, ersetzen aber weder
@@ -389,6 +391,43 @@ Erwartete Abruffehler sperren die Anzeige und erzeugen eine allgemeine stderr-Me
 Token, Exceptiontext oder API-Antwortinhalt. Der nächste automatische Abruf erfolgt am nächsten
 Tag; nach Behebung kann man den Dienst früher neu starten. Policy-Änderungen sperren gecachte
 Daten sofort beim nächsten Seitenaufruf. Ein Fehler beim ersten Abruf beendet den Start.
+
+#### Anhänge, Export und Fluid-Topics-Auswertung
+
+Auf der Detailseite eines Items gibt es am Ende die Abschnitte **Angehängte Dateien** und **Export**.
+Beides ist gesperrt, bis der Zielordner **lokal** in der `policy.toml` steht (nie im Repository):
+
+```toml
+[azdevops]
+export_ordner = "02_Bereiche/Business/Siemens/AzureDevOps_Items"  # relativ zum Vault; leer = gesperrt
+```
+
+Danach `uv run brain policy apply`. Ohne `export_ordner` (oder ohne Abteilungsfreigabe) werden keine
+Anhänge abgerufen und nichts geschrieben.
+
+- **Anhänge laden** ruft die Anhänge erst nach Klick ab (nur von der konfigurierten Quelle, ohne
+  Weiterleitungen). ZIP-Dateien werden mit Grenzen für Anzahl, Größe und Kompressionsverhältnis entpackt;
+  Pfadumgehung, verschachtelte Archive und ausführbare Dateitypen werden gemeldet und nicht übernommen.
+  Text- und Markdown-Dateien werden als `.md` abgelegt, PDF-Text wird mit `pypdf` extrahiert
+  (`uv sync --extra pdf`; gescannte PDFs werden nicht per Texterkennung gelesen), Bilder bleiben Dateien.
+  Nicht auslesbare Inhalte stehen mit Grund in der Ergebnisliste.
+- **Als Markdown exportieren** schreibt `Export <ID>.md` nach der Vorlage `template.md` (Verortung/ID,
+  Stand, Entscheidungen, To-dos, Terminologie, Fachliche Grundlagen, Offene Fragen) samt Item-Daten und
+  Verweisen auf die Anhänge. Nicht ausgefüllte Abschnitte stehen als fehlend darin; nichts wird erfunden.
+- Ablage: `<export_ordner>/<Typ>/<ID Titel>/` (Typ z. B. `Bug`, `Task`). Die Ordner entstehen erst bei
+  der ersten Aktion. Vorhandene Dateien werden nie überschrieben: Anhänge werden als „vorhanden“
+  gemeldet, ein zweiter Export wird verweigert.
+- Schreibende Aktionen sind POST-Formulare mit Token und Herkunftsprüfung (nur `127.0.0.1`/`localhost`).
+- Auf der Kommandozeile und per MCP gibt es dieselbe Funktion: `brain devops attachments <id>`
+  (nur Auflisten) und `brain devops export <id> [--mit-anhaengen] [--eingabe KEY=TEXT]` bzw. das
+  MCP-Tool `devops_export`; für Claude Code immer mit Rückfrage.
+
+Danach manuell `/gen-stack:devops-topics <Pfad der Export-Datei>` (bzw. `/devops-topics` im Klon) starten.
+Der Skill läuft in der Rolle `devops-auswerter`: Er schlägt Suchbegriffe vor, lässt sie bearbeiten und
+bestätigen, sucht dann über die freigegebene Fluid-Topics-Quelle (nur Text, keine Bilder) und zeigt
+**mögliche Treffer** mit Quellen. Das Ergebnis wird nur auf Wunsch als **neue** Notiz in `00_Inbox/`
+abgelegt; Export und Anhänge bleiben unverändert. Ob Bilder ausgewertet werden können, hängt von der Umgebung
+ab; fehlende Unterstützung wird offen gesagt.
 
 **Optionale Windows-Automatisierung – selbst registrieren, noch nicht installiert/verifiziert:**
 Zuerst den manuellen Start samt Schlüsselbundzugriff im eigenen Benutzerkonto testen und mit

@@ -149,6 +149,7 @@ COMMENTS = {
     "api_version": "REST-API-Version",
     "personen": "explizit erlaubte AssignedTo-Profile (nur Azure DevOps Server/TFS)",
     "abteilungen": "explizit erlaubte vollständige letzte Klammerwerte der AssignedTo-Anzeigenamen",
+    "export_ordner": "Vault-Ordner für Azure-DevOps-Exporte, relativ (leer = Export gesperrt)",
     "sprache": "Inhaltssprache, z. B. de-DE (leer = alle)",
     "gitlab.aktiv": "GitLab lesen (Token: brain secret set gitlab)",
     "azdevops.aktiv": "Azure DevOps lesen (Token: brain secret set azdevops)",

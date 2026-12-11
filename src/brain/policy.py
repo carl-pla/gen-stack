@@ -30,7 +30,14 @@ M365_READ_COMMANDS = {
 # Wissensquellen (nur lesen): Name -> Felder im Policy-Abschnitt (außer aktiv/url)
 QUELLEN = {
     "gitlab": ("gruppen",),
-    "azdevops": ("collection", "projekt", "api_version", "personen", "abteilungen"),
+    "azdevops": (
+        "collection",
+        "projekt",
+        "api_version",
+        "personen",
+        "abteilungen",
+        "export_ordner",
+    ),
     "fluidtopics": ("sprache",),
 }
 QUELLE_NAMEN = {"gitlab": "GitLab", "azdevops": "Azure DevOps", "fluidtopics": "Fluid Topics"}
@@ -80,6 +87,7 @@ class Quelle:
     api_version: str = "5.0"  # azdevops
     personen: tuple[str, ...] = ()  # azdevops: explizit erlaubte AssignedTo-Profile
     abteilungen: tuple[str, ...] = ()  # azdevops: exakte letzte Klammer im Anzeigenamen
+    export_ordner: str = ""  # azdevops: Zielordner im Vault für Exporte (leer = gesperrt)
     sprache: str = ""  # fluidtopics, z. B. de-DE
 
 
@@ -104,6 +112,8 @@ class Policy:
     def allows(self, action: str) -> bool:
         if action == "quelle_azdevops_abteilungen":
             return self.allows("quelle_azdevops") and bool(self.azdevops.abteilungen)
+        if action == "devops_export":
+            return self.allows("quelle_azdevops_abteilungen") and bool(self.azdevops.export_ordner)
         if action in WRITE_ACTIONS:
             return self.level() >= MODES.index(WRITE_ACTIONS[action])
         if action in ("m365_mail", "m365_teams"):
@@ -148,6 +158,8 @@ def explain(policy: Policy, action: str) -> str:
         "m365_senden": "Senden in M365 ist nicht implementiert",
         "quelle_azdevops_abteilungen": "Azure-DevOps-Abteilungen sind nicht freigegeben "
         "([azdevops] abteilungen und aktive Quelle erforderlich)",
+        "devops_export": "Export von Azure-DevOps-Items ist nicht freigegeben "
+        "([azdevops] export_ordner, abteilungen und aktive Quelle erforderlich)",
         **{
             f"quelle_{k}": f"{v} ist nicht freigegeben ([{k}] aktiv = true und url)"
             for k, v in QUELLE_NAMEN.items()
@@ -237,6 +249,7 @@ def _quelle(raw: dict, name: str) -> Quelle:
         abteilungen.append(clean)
     if len({normalize_department(value) for value in abteilungen}) != len(abteilungen):
         raise BrainError(f"policy.toml: {name}.abteilungen enthält doppelte Werte", 2)
+    export_ordner = _export_ordner(raw.get("export_ordner", ""), name)
     return Quelle(
         aktiv=bool(_expect(raw.get("aktiv", False), bool, f"{name}.aktiv")),
         url=url,
@@ -247,7 +260,22 @@ def _quelle(raw: dict, name: str) -> Quelle:
         personen=tuple(personen),
         abteilungen=tuple(abteilungen),
         sprache=str(_expect(raw.get("sprache", ""), str, f"{name}.sprache")),
+        export_ordner=export_ordner,
     )
+
+
+def _export_ordner(value: object, name: str) -> str:
+    """Relativer Vault-Ordner für Exporte; leer = gesperrt."""
+    given = nfc(str(_expect(value, str, f"{name}.export_ordner"))).strip()
+    raw = given.rstrip("/")
+    if not raw:
+        return ""
+    path = PurePosixPath(raw)
+    if "\\" in raw or ".." in path.parts or given.startswith("/") or raw[1:2] == ":":
+        raise BrainError(f"policy.toml: {name}.export_ordner muss ein relativer Vault-Pfad sein", 2)
+    if name != "azdevops":
+        raise BrainError(f"policy.toml: {name}.export_ordner wird nicht unterstützt", 2)
+    return str(path)
 
 
 def load(path: Path | None = None) -> Policy:
@@ -349,6 +377,8 @@ def claude_settings(policy: Policy, platform: str = sys.platform) -> dict:
     (allow if policy.allows("quelle_azdevops_abteilungen") else deny).append(
         "Bash(brain devops abteilungen:*)"
     )
+    for sub in ("export",):  # schreibt außerhalb der Inbox: nie ohne Rückfrage
+        (ask if policy.allows("devops_export") else deny).append(f"Bash(brain devops {sub}:*)")
     allow.append("Bash(brain doctor:*)")
     allow.append("Bash(brain secret status:*)")
     deny.append("Bash(brain secret set:*)")  # Tokens tippt der User selbst
@@ -424,5 +454,7 @@ def rights_markdown(policy: Policy) -> str:
         f"- {yes if policy.allows('quelle_azdevops_abteilungen') else no} "
         "Azure-DevOps-Abteilungsscope: ausschließlich explizit lokal freigegebene "
         "vollständige letzte Klammerwerte (keine Aliasse)",
+        f"- {yes if policy.allows('devops_export') else no} Azure-DevOps-Export in den "
+        "konfigurierten Vault-Ordner (`brain devops export`, nur nach Rückfrage)",
     ]
     return "\n".join(lines)

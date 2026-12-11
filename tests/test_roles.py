@@ -63,6 +63,7 @@ def test_builtin_roles_are_valid():
         "quellen-importeur",
         "m365-assistent",
         "devops-analyst",
+        "devops-auswerter",
         "praesentations-autor",
     }
     assert required <= {r.name for r in roles.builtin("plugin")}
@@ -104,6 +105,7 @@ def test_role_command_and_skill_mapping():
         "quellen-importeur": ("quellen-import",),
         "m365-assistent": ("m365",),
         "devops-analyst": ("devops-dashboard",),
+        "devops-auswerter": ("devops-topics",),
         "praesentations-autor": ("slidev",),
     }
     assert set(expected_skills) <= set(builtin)
@@ -112,7 +114,7 @@ def test_role_command_and_skill_mapping():
 
 
 def test_read_roles_have_no_write_tools():
-    read_roles = {"wissens-scout", "m365-assistent", "devops-analyst"}
+    read_roles = {"wissens-scout", "m365-assistent", "devops-analyst", "devops-auswerter"}
     builtin = {role.name: role for role in roles.builtin("plugin")}
     for name in read_roles:
         assert not (set(builtin[name].tools) & {"Edit", "Write"})
@@ -137,3 +139,11 @@ def test_copilot_prompts_bind_existing_roles():
     for filename, role_name in expected.items():
         text = (prompts / filename).read_text(encoding="utf-8")
         assert re.search(r"^agent: " + re.escape(role_name) + r"$", text, re.MULTILINE)
+
+
+def test_inbox_kurator_auto_run_is_dry_run_only():
+    role = {r.name: r for r in roles.builtin("plugin")}["inbox-kurator"]
+    assert "Auto-Lauf" in role.body
+    auto = role.body.split("## Auto-Lauf", 1)[1]
+    assert "nie mit" in auto and "brain inbox add" in auto
+    assert set(role.tools) == {"Bash"}

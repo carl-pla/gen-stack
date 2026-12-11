@@ -18,7 +18,8 @@ Fehlt `brain`: Hinweis „Noch nicht eingerichtet → `/setup`“.
   update                gen-stack und brain nach Bestätigung aktualisieren
   uebersicht            Grafik: IM-4-Pool und privater Austausch als Architekturvorschlag
   quellen-import        Quellen personalisieren und gezielt in 00_Inbox/ importieren
-  devops-dashboard      Lokale Azure-DevOps-Arbeitsübersicht im Browser
+  devops-dashboard      Lokale Azure-DevOps-Arbeitsübersicht im Browser (Anhänge, Export)
+  devops-topics <pfad>  Export eines Work Items auswerten, mögliche Fluid-Topics-Treffer suchen
   feedback              gen-stack-Verbesserung als Merge Request einreichen
   slidev [ordner]       Slidev-Präsentation in separatem Ordner aus 2brain-Notizen erstellen
   intro                 Kurze Tour durch dein 2brain

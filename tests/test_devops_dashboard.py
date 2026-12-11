@@ -547,3 +547,163 @@ def test_profile_sanitizes_remote_error_at_start(monkeypatch, capsys, operation)
     err = capsys.readouterr().err
     assert "Abruf fehlgeschlagen" in err
     assert "PRIVATE_TOKEN" not in err and "RESPONSE_CONTENT" not in err
+
+
+# --- Anhänge und Export im Dashboard -----------------------------------------------------
+EXPORT = "02_Bereiche/Business/Siemens/AzureDevOps_Items"
+
+
+def export_state(monkeypatch, vault, with_export=True):
+    state, client, _ = detail_state(monkeypatch)
+    cfg = replace(state.config, export_ordner=EXPORT if with_export else "")
+    policy = pol.Policy(vault=str(vault), azdevops=cfg)
+    monkeypatch.setattr(pol, "load", lambda: policy)
+    monkeypatch.setenv("BRAIN_PATH", str(vault))
+    state.config = cfg
+    client.attachment_calls = []
+
+    def attachments(item_id, work_item=None):
+        client.attachment_calls.append(item_id)
+        return [{"name": "n.txt", "url": "https://example.test/_apis/wit/attachments/g",
+                 "groesse": 4}]  # fmt: skip
+
+    monkeypatch.setattr(client, "attachments", attachments)
+    monkeypatch.setattr(client, "download_attachment", lambda att: b"Text")
+    return state, client
+
+
+def test_detail_offers_buttons_but_fetches_attachments_only_on_click(monkeypatch, vault):
+    state, client = export_state(monkeypatch, vault)
+    page = state.current_detail(42)
+    assert client.attachment_calls == []
+    assert 'formaction="/item/42/attachments"' in page and "Als Markdown exportieren" in page
+    assert f'name="csrf" value="{state.csrf}"' in page
+    assert "Anhänge wurden noch nicht geladen" in page
+    assert not (vault / EXPORT).exists()
+
+
+def test_detail_without_export_policy_has_no_forms(monkeypatch, vault):
+    state, _ = export_state(monkeypatch, vault, with_export=False)
+    page = state.current_detail(42)
+    assert "<form" not in page and "export_ordner" in page
+
+
+def test_attachments_action_saves_new_files_and_reports(monkeypatch, vault):
+    state, client = export_state(monkeypatch, vault)
+    page = state.attachments_action(42, {"stand": "Zwischenstand <b>"})
+    assert client.attachment_calls == [42]
+    assert "n.txt" in page and "gespeichert" in page and "Zwischenstand &lt;b&gt;" in page
+    folders = list((vault / EXPORT / "Bug").iterdir())
+    assert len(folders) == 1 and (folders[0] / "anhaenge" / "n.txt.md").read_text() == "Text"
+    again = state.attachments_action(42, {})
+    assert "vorhanden" in again
+
+
+def test_export_action_writes_once_and_names_next_step(monkeypatch, vault):
+    state, _ = export_state(monkeypatch, vault)
+    state.attachments_action(42, {})
+    page = state.export_action(42, {"verortung": "SIPS-1", "unbekannt": "x"})
+    assert "Export gespeichert" in page and "devops-topics" in page and "Export 42.md" in page
+    export_file = next((vault / EXPORT).rglob("Export 42.md"))
+    text = export_file.read_text(encoding="utf-8")
+    assert "SIPS-1" in text and "n.txt: gespeichert" in text and "unbekannt" not in text
+    refused = state.export_action(42, {"verortung": "neu"})
+    assert "Export nicht möglich" in refused and "existiert bereits" in refused
+    assert "SIPS-1" in export_file.read_text(encoding="utf-8")
+
+
+def test_export_action_is_refused_without_policy_and_writes_nothing(monkeypatch, vault):
+    state, client = export_state(monkeypatch, vault, with_export=False)
+    with pytest.raises(BrainError, match="export_ordner"):
+        state.export_action(42, {})
+    with pytest.raises(BrainError, match="export_ordner"):
+        state.attachments_action(42, {})
+    assert client.attachment_calls == [] and not (vault / "02_Bereiche/Business").exists()
+
+
+def post(
+    handler_type,
+    path,
+    *,
+    host="127.0.0.1:8765",
+    origin="http://127.0.0.1:8765",
+    ctype="application/x-www-form-urlencoded",
+    body=b"csrf=tok&stand=x",
+    length=None,
+):
+    handler = handler_type.__new__(handler_type)
+    handler.path = path
+    handler.headers = {
+        "Host": host,
+        "Origin": origin,
+        "Content-Type": ctype,
+        "Content-Length": str(len(body) if length is None else length),
+    }
+    handler.headers = {k: v for k, v in handler.headers.items() if v is not None}
+    handler.rfile = BytesIO(body)
+    handler.wfile = BytesIO()
+    result = {}
+    handler.send_error = lambda status: result.update(code=status)
+    handler.send_response = lambda status: result.update(code=status)
+    handler.send_header = lambda key, value: result.update({key: value})
+    handler.end_headers = lambda: None
+    handler.do_POST()
+    return result, handler.wfile.getvalue().decode()
+
+
+class PostState:
+    csrf = "tok"
+
+    def __init__(self):
+        self.calls = []
+
+    def attachments_action(self, item_id, form):
+        self.calls.append(("attachments", item_id, form))
+        return "attachments ok"
+
+    def export_action(self, item_id, form):
+        self.calls.append(("export", item_id, form))
+        return "export ok"
+
+
+def test_post_accepts_only_local_origin_with_valid_csrf_token():
+    state = PostState()
+    handler = dashboard.make_handler(state, 8765)
+    result, content = post(handler, "/item/42/export")
+    assert result["code"] == 200 and content == "export ok"
+    assert state.calls == [("export", 42, {"stand": "x"})]
+    assert "form-action 'self'" in result["Content-Security-Policy"]
+    result, _ = post(handler, "/item/42/attachments", body=b"csrf=tok")
+    assert result["code"] == 200 and state.calls[-1][0] == "attachments"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "code"),
+    [
+        ({"origin": "https://evil.example"}, 403),
+        ({"origin": None}, 403),
+        ({"origin": "http://127.0.0.1:9999"}, 403),
+        ({"host": "evil.example"}, 400),
+        ({"body": b"csrf=falsch&stand=x"}, 403),
+        ({"body": b"stand=x"}, 403),
+        ({"ctype": "text/plain"}, 415),
+        ({"length": 10**7}, 413),
+        ({"path": "/item/42/anderes"}, 404),
+        ({"path": "/item/0/export"}, 404),
+    ],
+)
+def test_post_rejects_foreign_or_malformed_requests_without_acting(kwargs, code):
+    state = PostState()
+    handler = dashboard.make_handler(state, 8765)
+    path = kwargs.pop("path", "/item/42/export")
+    result, _ = post(handler, path, **kwargs)
+    assert result["code"] == code and state.calls == []
+
+
+def test_post_hides_failure_details():
+    class Failing(PostState):
+        def export_action(self, item_id, form):
+            raise BrainError("PRIVATER PFAD")
+
+    result, content = post(dashboard.make_handler(Failing(), 8765), "/item/42/export")
+    assert result["code"] == 503 and "PRIVATER" not in content

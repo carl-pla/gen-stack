@@ -37,7 +37,7 @@
 ## Später
 
 - [ ] Schreiben per Merge Request: Agents schreiben auf Branches, CI prüft Frontmatter und Links
-- [ ] Geplante Läufe: Inbox täglich vorsortieren, ein gesammelter Vorschlag
+- [x] Geplante Läufe: Rolle `inbox-kurator` hat einen Auto-Lauf (nur Trockenlauf, ein gesammelter Vorschlag); der Zeitplan selbst wird per Routine (`/schedule`) oder `launchd` eingerichtet
 - [ ] Senden in M365 (Mail-Entwurf statt Senden, immer mit Rückfrage), nur wenn wirklich gebraucht
 - [ ] Gemeinsame Wissensbasis für Teams: Freigabe per Merge Request, Rechte pro Agent
 

@@ -130,3 +130,12 @@ def test_model_invocation_required():
     text = "---\nname: x\ndescription: d\n---\nText\n"
     with pytest.raises(BrainError, match="disable-model-invocation"):
         skillgen.parse(text, "src/brain/skills/x/SKILL.md")
+
+
+def test_devops_topics_skill_confirms_terms_and_never_touches_export():
+    skill = next(s for s in SOURCES if s.name == "devops-topics")
+    assert skill.ziele == ("plugin", "repo")
+    assert "Bearbeitung und" in skill.text and "Bestätigung" in skill.text
+    assert "brain ft suche" in skill.text and "brain inbox add" in skill.text
+    assert "mögliche Treffer" in skill.text and "unverändert" in skill.text
+    assert "brain devops export" not in skill.text

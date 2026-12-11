@@ -39,6 +39,27 @@ def urllib_transport(
         raise BrainError(f"{host} nicht erreichbar: {e.reason}") from e
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # Umleitung nie folgen: Zugangsdaten bleiben beim ursprünglichen Host
+
+
+def urllib_transport_no_redirect(
+    method: str, url: str, headers: dict[str, str], body: bytes | None
+) -> tuple[int, dict[str, str], bytes]:
+    """Wie `urllib_transport`, folgt aber keinen Weiterleitungen (3xx wird zum Fehler)."""
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(req, timeout=TIMEOUT) as resp:
+            return resp.status, dict(resp.headers), resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers or {}), e.read()
+    except urllib.error.URLError as e:
+        host = urllib.parse.urlsplit(url).netloc
+        raise BrainError(f"{host} nicht erreichbar: {e.reason}") from e
+
+
 def query(params: dict[str, object] | None) -> str:
     clean = {k: v for k, v in (params or {}).items() if v not in (None, "")}
     return f"?{urllib.parse.urlencode(clean, quote_via=urllib.parse.quote)}" if clean else ""

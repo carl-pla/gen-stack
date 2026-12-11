@@ -11,6 +11,7 @@ import json
 
 from brain import policy as pol
 from brain import quellen
+from brain.vault import BrainError
 
 
 def _out(data: object) -> int:
@@ -42,6 +43,36 @@ def _dashboard(args: argparse.Namespace) -> int:
 
     serve(args.port)
     return 0
+
+
+def _devops_attachments(item_id: int) -> list[dict]:
+    """Nur Namen und Größen der Anhänge; nichts wird heruntergeladen oder gespeichert."""
+    rows = _c("azdevops").attachments(item_id)
+    return [{"name": r["name"], "groesse": r["groesse"]} for r in rows]
+
+
+def _devops_export(args: argparse.Namespace) -> int:
+    from brain import devops_export
+    from brain.devops_dashboard import DASHBOARD_DEPARTMENT
+
+    keys = {key for key, _, _ in devops_export.SECTIONS}
+    inputs: dict[str, str] = {}
+    for entry in args.eingabe or []:
+        key, sep, text = entry.partition("=")
+        if not sep or key not in keys:
+            raise BrainError(f"--eingabe: KEY=TEXT mit KEY in {', '.join(sorted(keys))}", 2)
+        inputs[key] = text
+    policy = pol.load()
+    path, files = devops_export.run_export(
+        quellen.client("azdevops", policy),
+        policy,
+        args.id,
+        DASHBOARD_DEPARTMENT,
+        inputs,
+        args.mit_anhaengen,
+    )
+    report = [{"name": f.name, "status": f.status, "detail": f.detail} for f in files or []]
+    return _out({"export": path, "anhaenge": report if files is not None else "nicht geladen"})
 
 
 def add_parsers(sub) -> None:
@@ -118,6 +149,18 @@ def add_parsers(sub) -> None:
     p = d.add_parser("additional-info", help="befüllte Additional-Info-Felder eines Work Items")
     p.add_argument("id", type=int)
     p.set_defaults(func=lambda a: _out(_c("azdevops").additional_info(a.id)))
+
+    p = d.add_parser("attachments", help="Anhänge eines Work Items auflisten (ohne Download)")
+    p.add_argument("id", type=int)
+    p.set_defaults(func=lambda a: _out(_devops_attachments(a.id)))
+    p = d.add_parser(
+        "export",
+        help="Work Item nach template.md in den freigegebenen Vault-Ordner exportieren (nur neu)",
+    )
+    p.add_argument("id", type=int)
+    p.add_argument("--mit-anhaengen", action="store_true", help="Anhänge laden und ablegen")
+    p.add_argument("--eingabe", action="append", metavar="KEY=TEXT", help="Abschnitt vorbelegen")
+    p.set_defaults(func=_devops_export)
 
     # fluid topics
     p = sub.add_parser("ft", help="Fluid Topics lesen: Doku suchen und Topics lesen")

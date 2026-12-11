@@ -10,7 +10,8 @@ import pytest
 SRC = Path(__file__).resolve().parent.parent / "src" / "brain"
 # inbox.py, sort.py: Vault · setup.py: Vorlage, Policy, Settings
 # m365/auth.py: nur der Ordner für den Token-Cache
-WRITERS = {"inbox.py", "sort.py", "setup.py", "auth.py"}
+# devops_export.py: nur neue Dateien unter [azdevops] export_ordner (Policy devops_export)
+WRITERS = {"inbox.py", "sort.py", "setup.py", "auth.py", "devops_export.py"}
 WRITE_METHODS = {
     "write_text",
     "write_bytes",

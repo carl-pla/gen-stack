@@ -21,6 +21,8 @@ Regeln und `## Eigene Zuordnungen` stehen in `AGENTS.md` im Vault: zuerst `brain
 ## 2. Eingang sammeln
 `brain search "" --folder 00_Inbox` listet die Inbox. Jede Notiz mit `brain read` lesen (README überspringen).
 Nichts da → kurz melden und aufhören.
+Liegt eine Notiz `Vorschlag YYYY-MM-DD` vom Auto-Lauf dort: zuerst sie prüfen, die Befehle daraus als Trockenlauf zeigen und nach OK
+mit `--apply` ausführen; danach die Vorschlagsnotiz selbst einsortieren oder archivieren lassen (nicht löschen).
 
 ## 3. Zuordnen
 Erst `## Eigene Zuordnungen` aus AGENTS.md, dann:
@@ -46,3 +48,9 @@ Alle Trockenläufe als Liste zeigen. Nach OK dieselben Befehle mit `--apply` (er
 ## 5. Prüfen und berichten
 Ist Dateizugriff erlaubt: im Vault `python scripts/vault_checks.py --all`. Bericht: was wohin, offene Fragen
 (Unklares wörtlich zitieren, nicht raten), Vorschläge, die wegen der Rechte nicht ausgeführt wurden.
+
+## Auto-Lauf (geplant)
+Beauftragt eine Routine ausdrücklich den „Auto-Lauf", gibt es keine Freigabe: Schritte 1–3 normal, Schritt 4 nur als Trockenlauf,
+nie `--apply`. Das Ergebnis ist **eine** Notiz `brain inbox add --title "Vorschlag YYYY-MM-DD"` mit Liste Notiz → Ziel, Feldern und
+`## Offene Fragen`. Leere Inbox: nichts tun. Keine Websuche, keine Netzwerk-/Siemens-Inhalte im Bericht. Die Ausführung folgt erst
+durch `{{CMD}}inbox-einsortieren` mit OK.

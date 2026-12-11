@@ -2,24 +2,32 @@
 
 from __future__ import annotations
 
+import hmac
 import html
 import re
+import secrets as pysecrets
 import sys
 import threading
 from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
+from brain import devops_export, quellen, vault
 from brain import policy as pol
-from brain import quellen
 from brain.m365.render import html_to_text
-from brain.quellen.azdevops import TEXTFELDER, editorial_status, matches_department
+from brain.quellen.azdevops import (
+    HIDDEN_STATES,  # noqa: F401
+    TEXTFELDER,
+    editorial_status,
+    is_hidden_state,
+    matches_department,
+    verify_scoped_item,
+)
 from brain.vault import BrainError
 
 DASHBOARD_DEPARTMENT = "DI AUT SP SYS IM 4"
-HIDDEN_STATES = frozenset({"done", "closed", "completed"})
 
 
 def next_refresh(now: datetime) -> datetime:
@@ -36,10 +44,6 @@ def status_class(status: str) -> str:
     if key in {"blocked", "impediment"}:
         return "blocked"
     return "other"
-
-
-def is_hidden_state(status: str) -> bool:
-    return status.strip().casefold() in HIDDEN_STATES
 
 
 def _text(value: object) -> str:
@@ -111,8 +115,62 @@ a {{ color: #005eaa; }}
 <main>{body}</main></body></html>"""
 
 
+def render_actions(
+    item_id: int,
+    csrf: str,
+    can_export: bool,
+    files: list[devops_export.FileResult] | None,
+    form: dict[str, str],
+    notice: str,
+) -> str:
+    """Anhänge laden und Export: nur Formulare ohne Skript, jede Aktion ein Klick."""
+    note = f'<p role="status"><strong>{_text(notice)}</strong></p>' if notice else ""
+    if not can_export:
+        return (
+            f"<section><h2>Angehängte Dateien und Export</h2>{note}"
+            "<p>Nicht freigegeben: In der Policy fehlt <code>[azdevops] export_ordner</code> "
+            "(oder die Abteilungsfreigabe). Nichts wird abgerufen oder gespeichert.</p></section>"
+        )
+    if files is None:
+        listing = "<p>Anhänge wurden noch nicht geladen.</p>"
+    elif not files:
+        listing = "<p>Keine Anhänge am Item.</p>"
+    else:
+        rows = "".join(
+            f"<li>{_text(r.name)}: <strong>{_text(r.status)}</strong>"
+            f"{' (' + _text(r.detail) + ')' if r.detail else ''}"
+            f"{' <code>' + _text(r.path) + '</code>' if r.path else ''}</li>"
+            for r in files
+        )
+        listing = f"<ul>{rows}</ul>"
+    fields = "".join(
+        f'<h3><label for="f-{key}">{_text(title)}</label></h3>'
+        f"<p><small>{_text(hint)}</small></p>"
+        f'<textarea id="f-{key}" name="{key}" rows="4" cols="80" maxlength="20000">'
+        f"{_text(form.get(key, ''))}</textarea>"
+        for key, title, hint in devops_export.SECTIONS
+    )
+    return f"""<form method="post" action="/item/{item_id}/export">
+<input type="hidden" name="csrf" value="{_text(csrf)}">
+<section><h2>Angehängte Dateien</h2>{note}{listing}
+<p>Anhänge werden erst nach Klick abgerufen und neben dem Export gespeichert
+(nur neue Dateien, nichts wird überschrieben).</p>
+<button type="submit" formaction="/item/{item_id}/attachments">Anhänge laden</button></section>
+<section><h2>Eingaben für den Export</h2>
+<p>Leere Felder werden im Export als fehlend gekennzeichnet; nichts wird erfunden.</p>
+{fields}</section>
+<section><h2>Export</h2>
+<p>Erzeugt eine Markdown-Datei nach der Vorlage im konfigurierten Vault-Ordner.
+Danach den Skill <code>devops-topics</code> manuell mit dem Dateipfad starten.</p>
+<button type="submit">Als Markdown exportieren</button></section></form>"""
+
+
 def render_detail(
-    work_item: dict, client, additional: list[dict] | None, history: list[str] | None
+    work_item: dict,
+    client,
+    additional: list[dict] | None,
+    history: list[str] | None,
+    actions: str = "",
 ) -> str:
     fields = work_item["fields"]
     summary = client._summary(work_item)
@@ -150,6 +208,8 @@ section {{ background: white; border: 1px solid #aebfbe; border-radius: .5rem;
 pre {{ font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }}
 dt {{ font-weight: bold; }} dd {{ margin: .25rem 0 1rem; }}
 a {{ color: #005eaa; }}
+textarea {{ width: 100%; box-sizing: border-box; font: inherit; }}
+button {{ font: inherit; padding: .4rem .8rem; }}
 </style></head><body><p><a href="/">← Übersicht</a></p>
 <h1>{_text(summary["typ"])} {_text(summary["id"])}: {_text(summary["titel"])}</h1>
 <p>TFS-Status: {_text(summary["status"])} · Doku-Status: {_text(editorial_status(tags))}</p>
@@ -173,6 +233,7 @@ a {{ color: #005eaa; }}
 <p>Quelle: Microsoft.VSTS.TCM.ReproSteps</p>
 <pre>{_text(texts["Microsoft.VSTS.TCM.ReproSteps"][1])}</pre>
 <h3>Additional Info</h3>{extra}</section>
+{actions}
 <p>Für eine semantische Einordnung dieses ausgewählten Items den Agenten gezielt fragen;
 Quellen und Unsicherheiten sind anzugeben.</p></body></html>"""
 
@@ -229,6 +290,8 @@ class Dashboard:
         self.page: str | None = None
         self.item_ids: frozenset[int] = frozenset()
         self.generation = 0
+        self.csrf = pysecrets.token_urlsafe(32)
+        self.attachment_results: dict[int, list[devops_export.FileResult]] = {}
 
     def refresh(self) -> None:
         with self.refresh_lock:
@@ -239,6 +302,7 @@ class Dashboard:
                 with self.lock:
                     self.config, self.page = None, None
                     self.item_ids = frozenset()
+                    self.attachment_results = {}
                     self.generation += 1
                 raise
             with self.lock:
@@ -255,7 +319,8 @@ class Dashboard:
                 raise BrainError("Übersicht nicht verfügbar; Policy oder Abruf prüfen.", 2)
             return self.page
 
-    def current_detail(self, item_id: int) -> str:
+    def _load_item(self, item_id: int):
+        """Prüft Scope und Policy, lädt das Item frisch: (policy, client, item, recheck)."""
         self.current_page()
         policy = pol.load()
         policy.require("quelle_azdevops")
@@ -274,25 +339,10 @@ class Dashboard:
         client = quellen.client("azdevops", policy)
         work_item = client.http.get(f"_apis/wit/workitems/{item_id}", client._v())
         recheck()
-        if not isinstance(work_item, dict):
-            raise BrainError("Ungültige Work-Item-Antwort.")
-        fields = work_item.get("fields")
-        if not isinstance(fields, dict) or work_item.get("id") != item_id:
-            raise BrainError("Ungültiges Work Item.")
-        assigned = fields.get("System.AssignedTo")
-        if isinstance(assigned, dict):
-            assigned = assigned.get("displayName")
-        if (
-            not isinstance(assigned, str)
-            or not matches_department(assigned, DASHBOARD_DEPARTMENT)
-            or fields.get("System.TeamProject") != policy.azdevops.projekt
-        ):
-            raise BrainError("Work Item nicht mehr im freigegebenen Projekt oder Scope.", 2)
-        if not isinstance(fields.get("System.Tags", ""), str):
-            raise BrainError("Ungültige Work-Item-Tags.")
-        status = fields.get("System.State")
-        if not isinstance(status, str) or not status.strip() or is_hidden_state(status):
-            raise BrainError("Work Item ist nicht mehr in der Dashboard-Übersicht.", 2)
+        verify_scoped_item(work_item, item_id, policy.azdevops.projekt, DASHBOARD_DEPARTMENT)
+        return policy, client, work_item, recheck
+
+    def _extras(self, client, item_id: int, work_item: dict, recheck):
         try:
             additional = client.additional_info(item_id, work_item)
         except BrainError:
@@ -303,9 +353,62 @@ class Dashboard:
         except BrainError:
             history = None
         recheck()
-        page = render_detail(work_item, client, additional, history)
+        return additional, history
+
+    def current_detail(
+        self, item_id: int, notice: str = "", form: dict[str, str] | None = None
+    ) -> str:
+        policy, client, work_item, recheck = self._load_item(item_id)
+        additional, history = self._extras(client, item_id, work_item, recheck)
+        with self.lock:
+            files = self.attachment_results.get(item_id)
+        actions = render_actions(
+            item_id, self.csrf, policy.allows("devops_export"), files, form or {}, notice
+        )
+        page = render_detail(work_item, client, additional, history, actions)
         recheck()
         return page
+
+    def attachments_action(self, item_id: int, form: dict[str, str]) -> str:
+        """Lädt die Anhänge des gewählten Items (nur auf Klick) und legt sie neu im Vault ab."""
+        policy, client, work_item, recheck = self._load_item(item_id)
+        policy.require("devops_export")
+        try:
+            attachments = client.attachments(item_id)
+        except BrainError:
+            return self.current_detail(item_id, "Anhänge konnten nicht abgerufen werden.", form)
+        recheck()
+        try:
+            files = devops_export.save_attachments(
+                vault.vault_root(), policy, client, work_item, attachments
+            )
+        except (BrainError, OSError) as exc:
+            return self.current_detail(item_id, f"Anhänge nicht gespeichert: {exc}", form)
+        with self.lock:
+            self.attachment_results[item_id] = files
+        failed = sum(r.status in {"fehler", "übersprungen"} for r in files)
+        notice = f"{len(files)} Anhangsdatei(en) verarbeitet, {failed} mit Hinweis oder Fehler."
+        return self.current_detail(item_id, notice, form)
+
+    def export_action(self, item_id: int, form: dict[str, str]) -> str:
+        """Schreibt den Markdown-Export; verweigert bei vorhandener Datei."""
+        policy, client, work_item, recheck = self._load_item(item_id)
+        policy.require("devops_export")
+        additional, history = self._extras(client, item_id, work_item, recheck)
+        inputs = {key: form.get(key, "")[:20000] for key, _, _ in devops_export.SECTIONS}
+        with self.lock:
+            files = self.attachment_results.get(item_id)
+        try:
+            path = devops_export.export_item(
+                vault.vault_root(), policy, client, work_item, inputs, additional, history, files
+            )
+        except (BrainError, OSError) as exc:
+            return self.current_detail(item_id, f"Export nicht möglich: {exc}", form)
+        notice = (
+            f"Export gespeichert: {path}. Nächster Schritt: Skill devops-topics "
+            "manuell mit diesem Pfad starten."
+        )
+        return self.current_detail(item_id, notice, inputs)
 
     def refresh_loop(
         self, stop: threading.Event, clock: Callable[[], datetime] = datetime.now
@@ -329,10 +432,31 @@ class Dashboard:
                 return
 
 
+MAX_FORM_BYTES = 200_000
+CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'"
+)
+
+
 def make_handler(dashboard: Dashboard, port: int):
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    origins = {f"http://{host}" for host in hosts}
+
     class Handler(BaseHTTPRequestHandler):
+        def _send(self, code: int, content: str) -> None:
+            data = content.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", CSP)
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_GET(self) -> None:
-            if self.headers.get("Host") not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            if self.headers.get("Host") not in hosts:
                 self.send_error(400)
                 return
             detail = re.fullmatch(r"/item/([1-9][0-9]{0,9})", self.path)
@@ -349,19 +473,53 @@ def make_handler(dashboard: Dashboard, port: int):
             except (BrainError, OSError):
                 content = "Anzeige nicht verfügbar. Policy, Scope und Abruf prüfen."
                 code = 503
-            data = content.encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header(
-                "Content-Security-Policy",
-                "default-src 'none'; style-src 'unsafe-inline'; "
-                "frame-ancestors 'none'; base-uri 'none'",
-            )
-            self.end_headers()
-            self.wfile.write(data)
+            self._send(code, content)
+
+        def do_POST(self) -> None:
+            if self.headers.get("Host") not in hosts:
+                self.send_error(400)
+                return
+            if self.headers.get("Origin") not in origins:  # fremde Seiten dürfen nichts auslösen
+                self.send_error(403)
+                return
+            action = re.fullmatch(r"/item/([1-9][0-9]{0,9})/(attachments|export)", self.path)
+            if action is None:
+                self.send_error(404)
+                return
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+            if ctype != "application/x-www-form-urlencoded":
+                self.send_error(415)
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or "")
+            except ValueError:
+                self.send_error(411)
+                return
+            if not 0 <= length <= MAX_FORM_BYTES:
+                self.send_error(413)
+                return
+            try:
+                raw = self.rfile.read(length).decode("utf-8")
+                fields = parse_qs(raw, keep_blank_values=True, max_num_fields=30)
+            except ValueError:
+                self.send_error(400)
+                return
+            form = {key: values[0] for key, values in fields.items()}
+            if not hmac.compare_digest(form.pop("csrf", "").encode(), dashboard.csrf.encode()):
+                self.send_error(403)
+                return
+            item_id = int(action.group(1))
+            try:
+                run = (
+                    dashboard.attachments_action
+                    if action.group(2) == "attachments"
+                    else (dashboard.export_action)
+                )
+                content, code = run(item_id, form), 200
+            except (BrainError, OSError):
+                content = "Aktion nicht verfügbar. Policy, Scope und Abruf prüfen."
+                code = 503
+            self._send(code, content)
 
         def log_message(self, format: str, *args: object) -> None:
             pass

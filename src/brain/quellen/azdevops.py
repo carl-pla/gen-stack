@@ -16,7 +16,12 @@ from collections.abc import Callable
 
 from brain import policy as pol
 from brain.m365.render import html_to_text
-from brain.quellen.http import Client, Transport, urllib_transport
+from brain.quellen.http import (
+    Client,
+    Transport,
+    urllib_transport,
+    urllib_transport_no_redirect,
+)
 from brain.vault import BrainError
 
 FELDER = ["System.Id", "System.Title", "System.WorkItemType", "System.State",
@@ -32,11 +37,41 @@ BATCH = 200
 MAX_PERSONEN = 50
 DASHBOARD_FIELDS = ("System.Id", "System.Title", "System.State", "System.AssignedTo", "System.Tags")
 DASHBOARD_LIMIT = 20000
+HIDDEN_STATES = frozenset({"done", "closed", "completed"})
+MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 EDITORIAL_TAGS = {
     "doku-in-bearbeitung": "In Bearbeitung",
     "doku-im-review": "Im Review",
     "doku-in-uebersetzung": "In Übersetzung",
 }
+
+
+def is_hidden_state(status: str) -> bool:
+    return status.strip().casefold() in HIDDEN_STATES
+
+
+def verify_scoped_item(work_item: object, item_id: int, project: str, department: str) -> dict:
+    """Prüft ein geladenes Work Item gegen Projekt, Abteilung und Sichtbarkeit; liefert `fields`."""
+    if not isinstance(work_item, dict):
+        raise BrainError("Ungültige Work-Item-Antwort.")
+    fields = work_item.get("fields")
+    if not isinstance(fields, dict) or work_item.get("id") != item_id:
+        raise BrainError("Ungültiges Work Item.")
+    assigned = fields.get("System.AssignedTo")
+    if isinstance(assigned, dict):
+        assigned = assigned.get("displayName")
+    if (
+        not isinstance(assigned, str)
+        or not matches_department(assigned, department)
+        or fields.get("System.TeamProject") != project
+    ):
+        raise BrainError("Work Item nicht mehr im freigegebenen Projekt oder Scope.", 2)
+    if not isinstance(fields.get("System.Tags", ""), str):
+        raise BrainError("Ungültige Work-Item-Tags.")
+    status = fields.get("System.State")
+    if not isinstance(status, str) or not status.strip() or is_hidden_state(status):
+        raise BrainError("Work Item ist nicht mehr in der Dashboard-Übersicht.", 2)
+    return fields
 
 
 def editorial_status(tags: str) -> str:
@@ -86,6 +121,13 @@ class AzDevOps:
         self.base = base
         self.project = urllib.parse.quote(cfg.projekt)
         self.http = Client(base, {"Authorization": f"Basic {auth}"}, "Azure DevOps", transport)
+        # Downloads folgen keinen Weiterleitungen: der Token geht nie an einen anderen Host
+        self.download_http = Client(
+            base,
+            {"Authorization": f"Basic {auth}"},
+            "Azure DevOps",
+            urllib_transport_no_redirect if transport is urllib_transport else transport,
+        )
 
     def _v(self, **params: object) -> dict[str, object]:
         return {**params, "api-version": self.cfg.api_version}
@@ -383,6 +425,67 @@ class AzDevOps:
                 }
             )
         return result
+
+    def attachments(self, item_id: int, work_item: dict | None = None) -> list[dict]:
+        """Angehängte Dateien eines einzelnen Items: name, url, groesse (Bytes oder None)."""
+        w = self.http.get(
+            f"_apis/wit/workitems/{int(item_id)}", self._v(**{"$expand": "relations"})
+        )
+        if not isinstance(w, dict) or w.get("id") != int(item_id):
+            raise BrainError("Ungültige Work-Item-Antwort.")
+        relations = w.get("relations") or []
+        if not isinstance(relations, list):
+            raise BrainError("Anhänge: ungültige Beziehungsliste.")
+        out = []
+        for rel in relations:
+            if not isinstance(rel, dict) or rel.get("rel") != "AttachedFile":
+                continue
+            url = rel.get("url")
+            attrs = rel.get("attributes") if isinstance(rel.get("attributes"), dict) else {}
+            name = attrs.get("name")
+            size = attrs.get("resourceSize")
+            out.append(
+                {
+                    "name": name if isinstance(name, str) and name.strip() else "anhang",
+                    "url": url if isinstance(url, str) else "",
+                    "groesse": size
+                    if isinstance(size, int) and not isinstance(size, bool)
+                    else None,
+                }
+            )
+        return out
+
+    def attachment_url_ok(self, url: str) -> bool:
+        """Nur Anhänge desselben Hosts und Pfadpräfixes wie die konfigurierte Quelle."""
+        base = urllib.parse.urlsplit(self.base)
+        parts = urllib.parse.urlsplit(url)
+        prefix = base.path.rstrip("/") + "/"
+        return (
+            parts.scheme == "https"
+            and parts.hostname == base.hostname
+            and (parts.port or 443) == (base.port or 443)
+            and not parts.username
+            and not parts.fragment
+            and "/_apis/wit/attachments/" in parts.path
+            and (parts.path + "/").startswith(prefix)
+            and ".." not in parts.path.split("/")
+        )
+
+    def download_attachment(self, attachment: dict) -> bytes:
+        """Lädt einen Anhang. Fremde URLs, Weiterleitungen und zu große Dateien werden abgelehnt."""
+        url = attachment.get("url", "")
+        if not isinstance(url, str) or not self.attachment_url_ok(url):
+            raise BrainError("Anhang-URL liegt außerhalb der freigegebenen Quelle.")
+        size = attachment.get("groesse")
+        if isinstance(size, int) and size > MAX_ATTACHMENT_BYTES:
+            raise BrainError("Anhang ist zu groß.")
+        data = self.download_http.request(
+            "GET", url.split("?", 1)[0], {"download": "true", "api-version": self.cfg.api_version},
+            accept="application/octet-stream",
+        )  # fmt: skip
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            raise BrainError("Anhang ist zu groß.")
+        return data
 
     def _verlauf(self, item_id: int) -> list[str]:
         res = self.http.get(f"_apis/wit/workitems/{item_id}/updates", self._v())
